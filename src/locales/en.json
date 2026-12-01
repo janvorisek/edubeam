@@ -79,7 +79,8 @@
     "hingeEnd": "End hinge",
     "hinge": "Hinge",
     "from": "From",
-    "to": "To"
+    "to": "To",
+    "splitInHalf": "Split in half"
   },
   "loads": {
     "addNodalLoad": "Add nodal load",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "Global axes",
     "nodeAxes": "Node axes",
-    "alongSupportAxes": "Along the support's own axes."
+    "alongSupportAxes": "Along the support's own axes.",
+    "nodalMass": "Nodal mass",
+    "elementMass": "Element mass",
+    "addNodalMass": "Add nodal mass",
+    "addElementMass": "Add element mass",
+    "mass": "Mass"
   },
   "tabs": {
     "nodes": "Nodes",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "This section is not symmetric about the frame plane. A 2D analysis is exact only if the member is held against sideways deflection (out of the screen) and twisting along its whole length, for example by a slab or closely spaced bracing; supports at the nodes alone are not enough. A free member also twists because the loads act off its shear centre, and that twist is not included in the deflections.",
       "outOfPlaneRestrained": "Held sideways and against twisting along its length: {inertia}",
       "outOfPlaneFree": "Free to deflect sideways (twisting still not included): {inertia}"
+    },
+    "mass": {
+      "edit": "Edit mass"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "Dimension line",
     "nodal-load": "Nodal load",
     "element-load": "Element load",
-    "prescribedbc-load": "Prescribed displacement"
+    "prescribedbc-load": "Prescribed displacement",
+    "nodal-mass": "Nodal mass",
+    "element-mass": "Element mass"
   },
   "validators": {
     "enterValue": "Enter a value",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "Temperature load",
         "blurb": "Simply supported 8 m beam with uniform and non-uniform temperature load."
+      },
+      "massOnCantilever": {
+        "title": "Mass on a cantilever",
+        "blurb": "A 500 kg mass on a light 3 m cantilever: one mode across it to check by hand, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "Two-storey shear frame",
+        "blurb": "Stiff floors of 4 t on flexible columns: each storey sways, the first mode together, the second against each other."
+      },
+      "beamOwnMass": {
+        "title": "Beam with its own mass",
+        "blurb": "Simply supported 6 m beam of 50 kg/m: its modes are the half sine waves of (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam is available in English.",
     "switch": "Switch to English",
     "dismiss": "No thanks"
+  },
+  "analysis": {
+    "title": "Analysis",
+    "static": "Linear static",
+    "modal": "Modal",
+    "mode": "Mode",
+    "modeOf": "Mode {n} of {count}",
+    "previousMode": "Previous mode",
+    "nextMode": "Next mode",
+    "play": "Play",
+    "pause": "Pause",
+    "noMass": "Place a mass on a node or along an element to see how the structure vibrates.",
+    "modeShape": "Mode shape",
+    "masses": "Masses",
+    "noModes": "The masses sit where nothing can move: put one where the structure can vibrate.",
+    "shapeNote": "Mode {n} at the nodes, scaled so the largest displacement is 1; the rotations by the same factor.",
+    "modes": "Modes"
   }
 }

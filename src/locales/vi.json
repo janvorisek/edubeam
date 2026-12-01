@@ -79,7 +79,8 @@
     "hingeEnd": "Khớp cuối",
     "hinge": "Khớp",
     "from": "Từ",
-    "to": "Đến"
+    "to": "Đến",
+    "splitInHalf": "Chia đôi"
   },
   "loads": {
     "addNodalLoad": "Thêm tải nút",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "Trục tổng thể",
     "nodeAxes": "Trục nút",
-    "alongSupportAxes": "Theo các trục riêng của gối."
+    "alongSupportAxes": "Theo các trục riêng của gối.",
+    "nodalMass": "Khối lượng nút",
+    "elementMass": "Khối lượng phần tử",
+    "addNodalMass": "Thêm khối lượng nút",
+    "addElementMass": "Thêm khối lượng phần tử",
+    "mass": "Khối lượng"
   },
   "tabs": {
     "nodes": "Nút",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "Tiết diện này không đối xứng qua mặt phẳng khung. Phân tích 2D chỉ chính xác khi thanh được giữ chống chuyển vị ngang (ra khỏi màn hình) và chống xoắn trên toàn bộ chiều dài, ví dụ bởi bản sàn hoặc hệ giằng dày; chỉ có gối tựa tại các nút là chưa đủ. Thanh tự do còn bị xoắn vì tải trọng đặt lệch tâm cắt, và độ xoắn đó không được tính vào chuyển vị.",
       "outOfPlaneRestrained": "Được giữ ngang và chống xoắn dọc theo chiều dài: {inertia}",
       "outOfPlaneFree": "Tự do chuyển vị ngang (vẫn chưa tính xoắn): {inertia}"
+    },
+    "mass": {
+      "edit": "Sửa khối lượng"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "Đường kích thước",
     "nodal-load": "Tải trọng nút",
     "element-load": "Tải trọng phần tử",
-    "prescribedbc-load": "Chuyển vị cưỡng bức"
+    "prescribedbc-load": "Chuyển vị cưỡng bức",
+    "nodal-mass": "Khối lượng nút",
+    "element-mass": "Khối lượng phần tử"
   },
   "validators": {
     "enterValue": "Nhập một giá trị",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "Tải nhiệt độ",
         "blurb": "Dầm đơn giản 8 m chịu tải nhiệt độ đều và không đều."
+      },
+      "massOnCantilever": {
+        "title": "Khối lượng trên dầm công xôn",
+        "blurb": "Khối lượng 500 kg trên dầm công xôn nhẹ dài 3 m: một dạng dao động ngang kiểm tra được bằng tay, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "Khung hai tầng",
+        "blurb": "Sàn cứng 4 t trên cột mềm: ở dạng 1 các tầng dao động cùng chiều, ở dạng 2 ngược chiều."
+      },
+      "beamOwnMass": {
+        "title": "Dầm có khối lượng bản thân",
+        "blurb": "Dầm đơn giản 6 m có 50 kg/m: các dạng dao động là nửa sóng hình sin, (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam có giao diện tiếng Việt.",
     "switch": "Chuyển sang tiếng Việt",
     "dismiss": "Không, cảm ơn"
+  },
+  "analysis": {
+    "title": "Phân tích",
+    "static": "Tĩnh tuyến tính",
+    "modal": "Dao động riêng",
+    "mode": "Dạng",
+    "modeOf": "Dạng {n} / {count}",
+    "previousMode": "Dạng trước",
+    "nextMode": "Dạng tiếp theo",
+    "play": "Phát",
+    "pause": "Tạm dừng",
+    "noMass": "Đặt khối lượng tại nút hoặc dọc theo phần tử để xem kết cấu dao động như thế nào.",
+    "modeShape": "Dạng dao động",
+    "masses": "Khối lượng",
+    "noModes": "Các khối lượng nằm ở nơi không thể chuyển động: hãy đặt khối lượng ở nơi kết cấu có thể dao động.",
+    "shapeNote": "Dạng {n} tại các nút, chuẩn hóa để chuyển vị lớn nhất bằng 1; góc xoay theo cùng tỉ lệ.",
+    "modes": "Các dạng"
   }
 }

@@ -88,6 +88,8 @@ export const clearForFirstBeam = (solver: LinearStaticSolver) => {
   loadCase.prescribedBC = [];
   loadCase.nodalLoadList = [];
   loadCase.elementLoadList = [];
+  loadCase.nodalMassList = [];
+  loadCase.elementMassList = [];
 
   solver.domain.elements.clear();
   solver.domain.nodes.clear();

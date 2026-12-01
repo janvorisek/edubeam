@@ -79,7 +79,8 @@
     "hingeEnd": "Rótula al final",
     "hinge": "Rótula",
     "from": "Desde",
-    "to": "Hasta"
+    "to": "Hasta",
+    "splitInHalf": "Dividir por la mitad"
   },
   "loads": {
     "addNodalLoad": "Añadir carga nodal",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "Ejes globales",
     "nodeAxes": "Ejes del nudo",
-    "alongSupportAxes": "Según los ejes propios del apoyo."
+    "alongSupportAxes": "Según los ejes propios del apoyo.",
+    "nodalMass": "Masa nodal",
+    "elementMass": "Masa de elemento",
+    "addNodalMass": "Añadir masa nodal",
+    "addElementMass": "Añadir masa de elemento",
+    "mass": "Masa"
   },
   "tabs": {
     "nodes": "Nodos",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "La sección no es simétrica respecto al plano del pórtico. Un análisis 2D solo es exacto si la barra está restringida frente al desplazamiento lateral (fuera de la pantalla) y al giro por torsión en toda su longitud, por ejemplo por una losa o por arriostramientos poco espaciados; los apoyos en los nudos no bastan. Una barra libre además se tuerce porque las cargas no actúan en su centro de cortante, y esa torsión no se incluye en las deformaciones.",
       "outOfPlaneRestrained": "Restringida lateralmente y a torsión en toda su longitud: {inertia}",
       "outOfPlaneFree": "Libre de desplazarse lateralmente (la torsión sigue sin incluirse): {inertia}"
+    },
+    "mass": {
+      "edit": "Editar masa"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "Línea de cota",
     "nodal-load": "Carga nodal",
     "element-load": "Carga de elemento",
-    "prescribedbc-load": "Desplazamiento impuesto"
+    "prescribedbc-load": "Desplazamiento impuesto",
+    "nodal-mass": "Masa nodal",
+    "element-mass": "Masa de elemento"
   },
   "validators": {
     "enterValue": "Introduzca un valor",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "Carga térmica",
         "blurb": "Viga biapoyada de 8 m con carga térmica uniforme y no uniforme."
+      },
+      "massOnCantilever": {
+        "title": "Masa en un voladizo",
+        "blurb": "Una masa de 500 kg en un voladizo ligero de 3 m: un modo transversal que se comprueba a mano, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "Pórtico de dos plantas",
+        "blurb": "Forjados rígidos de 4 t sobre pilares flexibles: en el 1.er modo las plantas oscilan juntas, en el 2.º en oposición."
+      },
+      "beamOwnMass": {
+        "title": "Viga con masa propia",
+        "blurb": "Viga biapoyada de 6 m con 50 kg/m: sus modos son semiondas senoidales, (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam está disponible en español.",
     "switch": "Cambiar a español",
     "dismiss": "No, gracias"
+  },
+  "analysis": {
+    "title": "Análisis",
+    "static": "Estático lineal",
+    "modal": "Modal",
+    "mode": "Modo",
+    "modeOf": "Modo {n} de {count}",
+    "previousMode": "Modo anterior",
+    "nextMode": "Modo siguiente",
+    "play": "Reproducir",
+    "pause": "Pausa",
+    "noMass": "Coloque una masa en un nudo o a lo largo de un elemento para ver cómo vibra la estructura.",
+    "modeShape": "Forma modal",
+    "masses": "Masas",
+    "noModes": "Las masas están donde nada se puede mover: coloque una donde la estructura pueda vibrar.",
+    "shapeNote": "Modo {n} en los nudos, escalado para que el mayor desplazamiento sea 1; los giros en la misma proporción.",
+    "modes": "Modos"
   }
 }

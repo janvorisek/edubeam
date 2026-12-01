@@ -106,6 +106,7 @@ export const useAppStore = defineStore(
       Temperature: initial.Temperature,
       ForceDistance: computed(() => `${units.Force}/${units.Length}`),
       Density: computed(() => `${units.Mass}/${units.Length}3`),
+      MassDistance: computed(() => `${units.Mass}/${units.Length}`),
     });
 
     // TODO: We really don't need to solve anything, but this triggers most of the reactivity we need
@@ -139,6 +140,8 @@ export const useAppStore = defineStore(
         forceDistance: force / length,
         pressure: unitSize.pressure(units.Pressure),
         density: unitSize.mass(units.Mass) / length ** 3,
+        mass: unitSize.mass(units.Mass),
+        massDistance: unitSize.mass(units.Mass) / length,
         temperature: unitSize.temperature(units.Temperature),
         thermalExpansion: unitSize.thermalExpansion(units.ThermalExpansion),
       };
@@ -164,6 +167,10 @@ export const useAppStore = defineStore(
     const convertInverseForceDistance = (value: number) => value * size.value.forceDistance;
     const convertDensity = (value: number) => fromSI(value, size.value.density);
     const convertInverseDensity = (value: number) => value * size.value.density;
+    const convertMass = (value: number) => fromSI(value, size.value.mass);
+    const convertInverseMass = (value: number) => value * size.value.mass;
+    const convertMassDistance = (value: number) => fromSI(value, size.value.massDistance);
+    const convertInverseMassDistance = (value: number) => value * size.value.massDistance;
     const convertTemperature = (value: number) => fromSI(value, size.value.temperature);
     const convertInverseTemperature = (value: number) => value * size.value.temperature;
     const convertThermalExpansion = (value: number) => fromSI(value, size.value.thermalExpansion);
@@ -379,6 +386,10 @@ export const useAppStore = defineStore(
       convertInverseForceDistance,
       convertDensity,
       convertInverseDensity,
+      convertMass,
+      convertInverseMass,
+      convertMassDistance,
+      convertInverseMassDistance,
       convertTemperature,
       convertInverseTemperature,
       convertThermalExpansion,

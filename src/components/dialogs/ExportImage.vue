@@ -52,7 +52,6 @@
               size="small"
               color="primary"
               :variant="layers[chip.key] ? 'flat' : 'tonal'"
-              :disabled="chip.key === 'showLoads' && dynamic"
             >
               <ChipCheck :on="layers[chip.key]" />
               {{ chip.label }}
@@ -303,15 +302,16 @@ const layers = reactive({
   showLoads: viewerStore.showLoads,
   showNodeLabels: viewerStore.showNodeLabels,
   showElementLabels: viewerStore.showElementLabels,
-  showDeformedShape: viewerStore.showDeformedShape,
+  // In the modal analysis the shape is the mode's, with its own switch
+  showDeformedShape: viewerStore.analysis === 'modal' ? viewerStore.showModeShape : viewerStore.showDeformedShape,
   showNormalForce: viewerStore.showNormalForce,
   showShearForce: viewerStore.showShearForce,
   showBendingMoment: viewerStore.showBendingMoment,
   showReactions: viewerStore.showReactions,
 });
 
-/** An eigenvalue run has no loads or internal forces to draw; the viewer greys those out too. */
-const dynamic = computed(() => projectStore.model === 'EigenValueDynamicSolver');
+/** The modal analysis draws its masses and the mode on show, and no internal forces or reactions. */
+const dynamic = computed(() => viewerStore.analysis === 'modal');
 
 /**
  * Height of the result diagrams in this export, in pixels.
@@ -371,7 +371,7 @@ const { t } = useI18n();
 const resultChips = computed<{ key: LayerKey; label: string; color: string; results: boolean }[]>(() => [
   {
     key: 'showDeformedShape',
-    label: t('sideSettings.showDeformedShape'),
+    label: dynamic.value ? t('analysis.modeShape') : t('sideSettings.showDeformedShape'),
     color: viewerStore.colors.deformedShape,
     results: false,
   },
@@ -388,12 +388,12 @@ const resultChips = computed<{ key: LayerKey; label: string; color: string; resu
     color: viewerStore.colors.bendingMoment,
     results: true,
   },
-  { key: 'showReactions', label: t('sideSettings.showReactions'), color: viewerStore.colors.reactions, results: false },
+  { key: 'showReactions', label: t('sideSettings.showReactions'), color: viewerStore.colors.reactions, results: true },
 ]);
 
 const drawingChips = computed<{ key: LayerKey; label: string }[]>(() => [
   { key: 'showSupports', label: t('sideSettings.supports') },
-  { key: 'showLoads', label: t('sideSettings.loads') },
+  { key: 'showLoads', label: dynamic.value ? t('analysis.masses') : t('sideSettings.loads') },
   { key: 'showNodeLabels', label: t('sideSettings.nodeLabels') },
   { key: 'showElementLabels', label: t('sideSettings.elementLabels') },
 ]);
@@ -547,8 +547,14 @@ const viewerProps = computed(() => ({
   // reserve would need to guess at, and only a thin edge is kept.
   fitIgnore: '',
   fitReservePx: 0,
-  // The file is drawn by the renderer the canvas uses
-  plot: viewerStore.renderer === 'plot' ? { ...editorLook.value, resultsScalePx: diagramPx.value } : null,
+  // The file is drawn by the renderer the canvas uses; a mode only plot draws
+  plot:
+    viewerStore.renderer === 'plot' || dynamic.value
+      ? { ...editorLook.value, resultsScalePx: diagramPx.value, modeShape: dynamic.value }
+      : null,
+  analysis: viewerStore.analysis,
+  modal: dynamic.value ? projectStore.modal : null,
+  mode: dynamic.value && projectStore.modal ? projectStore.modeIndex : undefined,
 }));
 
 /**
@@ -1065,7 +1071,7 @@ const everything = computed(() => {
     nodalLoads: loadCase.nodalLoadList,
     elementLoads: loadCase.elementLoadList,
     prescribedDisplacements: loadCase.prescribedBC,
-    showLoads: !dynamic.value,
+    showLoads: true,
     showSupports: true,
     showNodeLabels: true,
     showElementLabels: true,
@@ -1073,7 +1079,7 @@ const everything = computed(() => {
     showNormalForce: results,
     showShearForce: results,
     showMoments: results,
-    showReactions: true,
+    showReactions: results,
   };
 });
 

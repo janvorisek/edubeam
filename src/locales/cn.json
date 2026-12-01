@@ -79,7 +79,8 @@
     "hingeEnd": "终点铰接",
     "hinge": "铰接",
     "from": "起点",
-    "to": "终点"
+    "to": "终点",
+    "splitInHalf": "从中点等分"
   },
   "loads": {
     "addNodalLoad": "添加节点荷载",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "整体坐标轴",
     "nodeAxes": "节点坐标轴",
-    "alongSupportAxes": "沿支座自身的坐标轴。"
+    "alongSupportAxes": "沿支座自身的坐标轴。",
+    "nodalMass": "节点质量",
+    "elementMass": "单元质量",
+    "addNodalMass": "添加节点质量",
+    "addElementMass": "添加单元质量",
+    "mass": "质量"
   },
   "tabs": {
     "nodes": "节点",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "该截面关于框架平面不对称。只有当构件沿全长受到侧向（垂直于屏幕）变形和扭转约束时，例如由楼板或间距较小的支撑约束，二维分析才是精确的；仅靠节点处的支座是不够的。自由构件还会发生扭转，因为荷载未作用于剪切中心，而这部分扭转未计入变形结果。",
       "outOfPlaneRestrained": "沿全长侧向及扭转约束：{inertia}",
       "outOfPlaneFree": "侧向自由变形（仍未计入扭转）：{inertia}"
+    },
+    "mass": {
+      "edit": "编辑质量"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "尺寸标注",
     "nodal-load": "节点荷载",
     "element-load": "单元荷载",
-    "prescribedbc-load": "位移约束"
+    "prescribedbc-load": "位移约束",
+    "nodal-mass": "节点质量",
+    "element-mass": "单元质量"
   },
   "validators": {
     "enterValue": "请输入数值",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "温度荷载",
         "blurb": "8 m 简支梁承受均匀和非均匀温度荷载。"
+      },
+      "massOnCantilever": {
+        "title": "悬臂梁上的质量",
+        "blurb": "3 m 轻质悬臂梁端部的 500 kg 质量：一个可手算校核的横向振型，ω² = 3EI/mL³。"
+      },
+      "shearFrame": {
+        "title": "两层剪切框架",
+        "blurb": "柔性柱上的 4 t 刚性楼板：第一振型各层同向摆动，第二振型反向摆动。"
+      },
+      "beamOwnMass": {
+        "title": "带自身质量的梁",
+        "blurb": "6 m 简支梁，质量 50 kg/m：振型为半波正弦，(nπ/L)²√(EI/μ)。"
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam 提供中文界面。",
     "switch": "切换到中文",
     "dismiss": "不用了"
+  },
+  "analysis": {
+    "title": "分析",
+    "static": "线性静力",
+    "modal": "模态",
+    "mode": "振型",
+    "modeOf": "振型 {n} / {count}",
+    "previousMode": "上一振型",
+    "nextMode": "下一振型",
+    "play": "播放",
+    "pause": "暂停",
+    "noMass": "在节点上或沿单元放置质量，即可查看结构如何振动。",
+    "modeShape": "振型",
+    "masses": "质量",
+    "noModes": "质量都位于无法移动的位置：请把质量放在结构可以振动的地方。",
+    "shapeNote": "节点处的振型 {n}，按最大位移为 1 归一化；转角按同一比例。",
+    "modes": "振型"
   }
 }

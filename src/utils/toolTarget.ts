@@ -17,7 +17,7 @@ import { globalToNode, nodeToGlobal } from '@/utils/nodalLcs';
 export type ToolTarget = { readonly node: Node } | { readonly beam: Beam2D; readonly at: number };
 
 /** The kinds of load the load tool puts on */
-export type ToolLoadKind = 'force' | 'moment' | 'udl' | 'trapezoidal' | 'temperature';
+export type ToolLoadKind = 'force' | 'moment' | 'udl' | 'trapezoidal' | 'temperature' | 'mass' | 'memberMass';
 
 /**
  * The load tool's load, SI, z down. A force or a distributed load on a member is in the member's
@@ -34,10 +34,14 @@ export type ToolLoad =
       readonly local: boolean;
     }
   /** Temperature change, K: of the centroid, and bottom minus top fibres */
-  | { readonly kind: 'temperature'; readonly uniform: number; readonly gradient: number };
+  | { readonly kind: 'temperature'; readonly uniform: number; readonly gradient: number }
+  /** A point mass on a node, kg */
+  | { readonly kind: 'mass'; readonly mass: number }
+  /** A mass spread along a member, kg/m */
+  | { readonly kind: 'memberMass'; readonly mass: number };
 
 /** The kinds that only go on a member: along its length */
-const ALONG_MEMBER: ReadonlySet<ToolLoadKind> = new Set(['udl', 'trapezoidal', 'temperature']);
+const ALONG_MEMBER: ReadonlySet<ToolLoadKind> = new Set(['udl', 'trapezoidal', 'temperature', 'memberMass']);
 
 const valuesOf = (load: ToolLoad): number[] => {
   switch (load.kind) {
@@ -51,21 +55,31 @@ const valuesOf = (load: ToolLoad): number[] => {
       return [load.start.fx, load.start.fz, load.end.fx, load.end.fz];
     case 'temperature':
       return [load.uniform, load.gradient];
+    case 'mass':
+    case 'memberMass':
+      return [load.mass];
   }
 };
 
 /** What the support tool, or the load tool with this load, puts it on */
 export const toolTakes = (tool: 'support' | 'load', load: ToolLoad): SnapTakes =>
-  tool === 'support' ? 'node' : ALONG_MEMBER.has(load.kind) ? 'whole-member' : 'either';
+  tool === 'support' || load.kind === 'mass' ? 'node' : ALONG_MEMBER.has(load.kind) ? 'whole-member' : 'either';
 
 /** What a snap lands a tool's click on, if anything (see snapPoint) */
 export const targetOf = (snap: Snap): ToolTarget | null =>
   snap.node ? { node: snap.node } : snap.beam && snap.at !== undefined ? { beam: snap.beam, at: snap.at } : null;
 
+/** Whether a node can move at all: a point mass on one held in x and z does nothing */
+export const canMove = (node: Node): boolean => !(node.bcs.has(DofID.Dx) && node.bcs.has(DofID.Dz));
+
 /** Whether the load can go on the target: not a zero load, and one along a member only on a member */
 export const toolLoadFits = (target: ToolTarget, load: ToolLoad): boolean => {
   const values = valuesOf(load);
   if (values.some((v) => !Number.isFinite(v)) || values.every((v) => v === 0)) return false;
+  // A mass is a mass: it has no direction to make a negative one mean anything
+  if ((load.kind === 'mass' || load.kind === 'memberMass') && !(load.mass > 0)) return false;
+  // A node held in x and z cannot move: a mass there would never swing, so it is not offered
+  if (load.kind === 'mass') return 'node' in target && canMove(target.node);
   return !ALONG_MEMBER.has(load.kind) || 'beam' in target;
 };
 
@@ -81,6 +95,7 @@ export const putToolLoad = (lc: LoadCase, target: ToolTarget, load: ToolLoad): v
       lc.createNodalLoad(label, { [DofID.Dx]: load.fx, [DofID.Dz]: load.fz, [DofID.Ry]: 0 }, false);
     else if (load.kind === 'moment')
       lc.createNodalLoad(label, { [DofID.Dx]: 0, [DofID.Dz]: 0, [DofID.Ry]: load.my }, false);
+    else if (load.kind === 'mass') lc.createNodalMass(label, load.mass);
     return;
   }
 
@@ -106,6 +121,13 @@ export const putToolLoad = (lc: LoadCase, target: ToolTarget, load: ToolLoad): v
       return;
     case 'moment':
       lc.createBeamConcentratedLoad(label, [0, 0, load.my, target.at], false);
+      return;
+    case 'memberMass':
+      lc.createBeamMass(label, load.mass);
+      return;
+    case 'mass':
+      // Only on a node: a member has no point to hang it from but its nodes
+      return;
   }
 };
 

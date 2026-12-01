@@ -79,7 +79,8 @@
     "hingeEnd": "Gelenk am Ende",
     "hinge": "Gelenk",
     "from": "Von",
-    "to": "Bis"
+    "to": "Bis",
+    "splitInHalf": "In der Mitte teilen"
   },
   "loads": {
     "addNodalLoad": "Knotenlast hinzufügen",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "Globale Achsen",
     "nodeAxes": "Knotenachsen",
-    "alongSupportAxes": "In den eigenen Achsen des Lagers."
+    "alongSupportAxes": "In den eigenen Achsen des Lagers.",
+    "nodalMass": "Knotenmasse",
+    "elementMass": "Elementmasse",
+    "addNodalMass": "Knotenmasse hinzufügen",
+    "addElementMass": "Elementmasse hinzufügen",
+    "mass": "Masse"
   },
   "tabs": {
     "nodes": "Knoten",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "Der Querschnitt ist nicht symmetrisch zur Rahmenebene. Eine 2D-Berechnung ist nur dann exakt, wenn der Stab über seine ganze Länge gegen seitliches Ausweichen (aus dem Bildschirm) und Verdrehen gehalten ist, z. B. durch eine Platte oder eng liegende Aussteifungen; Lager in den Knoten allein genügen nicht. Ein freier Stab verdreht sich zusätzlich, weil die Lasten nicht im Schubmittelpunkt angreifen, und diese Verdrehung ist in den Verformungen nicht enthalten.",
       "outOfPlaneRestrained": "Über die Länge seitlich und gegen Verdrehen gehalten: {inertia}",
       "outOfPlaneFree": "Seitlich frei verformbar (Verdrehung weiterhin nicht berücksichtigt): {inertia}"
+    },
+    "mass": {
+      "edit": "Masse bearbeiten"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "Bemaßungslinie",
     "nodal-load": "Knotenlast",
     "element-load": "Elementlast",
-    "prescribedbc-load": "Vorgegebene Verschiebung"
+    "prescribedbc-load": "Vorgegebene Verschiebung",
+    "nodal-mass": "Knotenmasse",
+    "element-mass": "Elementmasse"
   },
   "validators": {
     "enterValue": "Wert eingeben",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "Temperaturlast",
         "blurb": "Einfeldträger mit 8 m Spannweite unter gleichmäßiger und ungleichmäßiger Temperaturlast."
+      },
+      "massOnCantilever": {
+        "title": "Masse am Kragträger",
+        "blurb": "500 kg am Ende eines leichten 3-m-Kragträgers: eine Eigenform quer dazu, von Hand prüfbar, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "Zweigeschossiger Rahmen",
+        "blurb": "Steife Decken von 4 t auf nachgiebigen Stützen: in der 1. Eigenform schwingen die Geschosse gemeinsam, in der 2. gegeneinander."
+      },
+      "beamOwnMass": {
+        "title": "Träger mit Eigenmasse",
+        "blurb": "Einfeldträger 6 m mit 50 kg/m: die Eigenformen sind Sinushalbwellen, (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam gibt es auch auf Deutsch.",
     "switch": "Auf Deutsch umstellen",
     "dismiss": "Nein, danke"
+  },
+  "analysis": {
+    "title": "Berechnung",
+    "static": "Linear statisch",
+    "modal": "Modalanalyse",
+    "mode": "Eigenform",
+    "modeOf": "Eigenform {n} von {count}",
+    "previousMode": "Vorherige Eigenform",
+    "nextMode": "Nächste Eigenform",
+    "play": "Abspielen",
+    "pause": "Pause",
+    "noMass": "Setzen Sie eine Masse auf einen Knoten oder entlang eines Elements, um zu sehen, wie das Tragwerk schwingt.",
+    "modeShape": "Eigenform",
+    "masses": "Massen",
+    "noModes": "Die Massen sitzen dort, wo sich nichts bewegen kann: Setzen Sie eine Masse dorthin, wo das Tragwerk schwingen kann.",
+    "shapeNote": "Eigenform {n} an den Knoten, so skaliert, dass die größte Verschiebung 1 ist; die Verdrehungen im selben Verhältnis.",
+    "modes": "Eigenformen"
   }
 }

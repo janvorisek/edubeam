@@ -79,7 +79,8 @@
     "hingeEnd": "Cerniera finale",
     "hinge": "Cerniera",
     "from": "Da",
-    "to": "A"
+    "to": "A",
+    "splitInHalf": "Dividi a metà"
   },
   "loads": {
     "addNodalLoad": "Aggiungi carico nodale",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "Assi globali",
     "nodeAxes": "Assi del nodo",
-    "alongSupportAxes": "Lungo gli assi propri del vincolo."
+    "alongSupportAxes": "Lungo gli assi propri del vincolo.",
+    "nodalMass": "Massa nodale",
+    "elementMass": "Massa dell'elemento",
+    "addNodalMass": "Aggiungi massa nodale",
+    "addElementMass": "Aggiungi massa dell'elemento",
+    "mass": "Massa"
   },
   "tabs": {
     "nodes": "Nodi",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "Questa sezione non è simmetrica rispetto al piano del telaio. Un'analisi 2D è esatta solo se l'asta è trattenuta contro l'inflessione laterale (fuori dallo schermo) e contro la torsione lungo tutta la sua lunghezza, per esempio da un solaio o da controventi ravvicinati; i soli vincoli nei nodi non bastano. Un'asta libera si torce anche perché i carichi non passano per il suo centro di taglio, e questa torsione non è inclusa negli spostamenti.",
       "outOfPlaneRestrained": "Trattenuta lateralmente e contro la torsione lungo la lunghezza: {inertia}",
       "outOfPlaneFree": "Libera di inflettersi lateralmente (torsione comunque esclusa): {inertia}"
+    },
+    "mass": {
+      "edit": "Modifica massa"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "Quota",
     "nodal-load": "Carico nodale",
     "element-load": "Carico su elemento",
-    "prescribedbc-load": "Spostamento imposto"
+    "prescribedbc-load": "Spostamento imposto",
+    "nodal-mass": "Massa nodale",
+    "element-mass": "Massa dell'elemento"
   },
   "validators": {
     "enterValue": "Inserisci un valore",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "Carico termico",
         "blurb": "Trave semplicemente appoggiata di 8 m con carico termico uniforme e non uniforme."
+      },
+      "massOnCantilever": {
+        "title": "Massa su una mensola",
+        "blurb": "Una massa di 500 kg su una mensola leggera di 3 m: un modo trasversale da verificare a mano, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "Telaio a due piani",
+        "blurb": "Solai rigidi da 4 t su pilastri flessibili: nel 1° modo i piani oscillano insieme, nel 2° in opposizione."
+      },
+      "beamOwnMass": {
+        "title": "Trave con massa propria",
+        "blurb": "Trave semplicemente appoggiata di 6 m da 50 kg/m: i suoi modi sono semionde sinusoidali, (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam è disponibile in italiano.",
     "switch": "Passa all'italiano",
     "dismiss": "No, grazie"
+  },
+  "analysis": {
+    "title": "Analisi",
+    "static": "Statica lineare",
+    "modal": "Modale",
+    "mode": "Modo",
+    "modeOf": "Modo {n} di {count}",
+    "previousMode": "Modo precedente",
+    "nextMode": "Modo successivo",
+    "play": "Riproduci",
+    "pause": "Pausa",
+    "noMass": "Metti una massa su un nodo o lungo un elemento per vedere come vibra la struttura.",
+    "modeShape": "Forma modale",
+    "masses": "Masse",
+    "noModes": "Le masse sono dove niente può muoversi: mettine una dove la struttura può vibrare.",
+    "shapeNote": "Modo {n} ai nodi, scalato in modo che lo spostamento massimo sia 1; le rotazioni nello stesso rapporto.",
+    "modes": "Modi"
   }
 }

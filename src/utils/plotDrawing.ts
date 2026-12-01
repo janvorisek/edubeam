@@ -74,11 +74,22 @@ export const drawablePart = (model: PlotModel): PlotModel => {
 
 type PlotSolver = Parameters<typeof modelFromSolver>[0];
 
-/** The editor's model as plot draws it; throws on a model plot cannot read */
-export const readEditorModel = (solver: object): PlotModel =>
+const MASS_KINDS: ReadonlySet<string> = new Set(['nodalMass', 'memberMass']);
+
+/**
+ * The editor's model as plot draws it; throws on a model plot cannot read. The static analysis
+ * shows the forces and the modal one the masses, so each leaves the other's loads out.
+ */
+export const readEditorModel = (solver: object, analysis: 'static' | 'modal' = 'static', mode?: number): PlotModel => {
   // The raw solver: plot reads it once, it need not be tracked. Plot types it from its own copy of
-  // @edubeam/fem, the same package deduplicated by the build.
-  drawablePart(modelFromSolver(toRaw(solver) as unknown as PlotSolver));
+  // @edubeam/fem, the same package deduplicated by the build. With `mode`, a modal solver's results
+  // are that mode's shape.
+  const model = drawablePart(
+    modelFromSolver(toRaw(solver) as unknown as PlotSolver, mode === undefined ? {} : { mode })
+  );
+  const modal = analysis === 'modal';
+  return { ...model, loads: model.loads.filter((l) => MASS_KINDS.has(l.kind) === modal) };
+};
 
 /** The node squares as the editor has always drawn them, px */
 export const NODE_SIZE = 6;
@@ -153,6 +164,8 @@ export interface EditorLook {
   readonly diagramStyle: Readonly<DiagramStyle>;
   readonly supportSize: number;
   readonly resultLabelMode: 'axis' | 'horizontal';
+  /** The deformed shape is a vibration mode's: its size means nothing, so no value or marker on it */
+  readonly modeShape?: boolean;
 }
 
 /** The layers the editor's switches show */
@@ -222,8 +235,9 @@ export const editorSceneOptions = (
   splitLoads: true,
   // Nodes are placed before they are connected, and must be seen to be connected
   freeNodes: true,
-  // Where it moves most, marked as a student marks w_max
-  displacementMarker: true,
+  // Where it moves most, marked as a student marks w_max; a mode's size means nothing, so not on one
+  displacementMarker: !look.modeShape,
+  displacementValues: !look.modeShape,
   // and each maximum inside a member with its ordinate
   extremeOrdinates: true,
   // Two values on one ordinate line side by side, not one pushed out

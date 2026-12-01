@@ -79,7 +79,8 @@
     "hingeEnd": "Przegub na końcu",
     "hinge": "Przegub",
     "from": "Od",
-    "to": "Do"
+    "to": "Do",
+    "splitInHalf": "Podziel na pół"
   },
   "loads": {
     "addNodalLoad": "Dodaj obciążenie węzłowe",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "Osie globalne",
     "nodeAxes": "Osie węzła",
-    "alongSupportAxes": "Wzdłuż własnych osi podpory."
+    "alongSupportAxes": "Wzdłuż własnych osi podpory.",
+    "nodalMass": "Masa węzłowa",
+    "elementMass": "Masa elementu",
+    "addNodalMass": "Dodaj masę węzłową",
+    "addElementMass": "Dodaj masę elementu",
+    "mass": "Masa"
   },
   "tabs": {
     "nodes": "Węzły",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "Przekrój nie jest symetryczny względem płaszczyzny ramy. Analiza 2D jest dokładna tylko wtedy, gdy pręt jest na całej długości zabezpieczony przed przemieszczeniem bocznym (poza ekran) i skręceniem, np. przez płytę lub gęsto rozmieszczone stężenia; same podpory w węzłach nie wystarczą. Swobodny pręt dodatkowo się skręca, ponieważ obciążenia nie działają w środku ścinania, a to skręcenie nie jest uwzględnione w przemieszczeniach.",
       "outOfPlaneRestrained": "Stężony bocznie i przeciw skręceniu na całej długości: {inertia}",
       "outOfPlaneFree": "Swobodny w kierunku bocznym (skręcenie nadal nieuwzględnione): {inertia}"
+    },
+    "mass": {
+      "edit": "Edytuj masę"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "Linia wymiarowa",
     "nodal-load": "Obciążenie węzłowe",
     "element-load": "Obciążenie elementu",
-    "prescribedbc-load": "Zadane przemieszczenie"
+    "prescribedbc-load": "Zadane przemieszczenie",
+    "nodal-mass": "Masa węzłowa",
+    "element-mass": "Masa elementu"
   },
   "validators": {
     "enterValue": "Wprowadź wartość",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "Obciążenie termiczne",
         "blurb": "Belka swobodnie podparta o rozpiętości 8 m z równomiernym i nierównomiernym obciążeniem termicznym."
+      },
+      "massOnCantilever": {
+        "title": "Masa na wsporniku",
+        "blurb": "Masa 500 kg na lekkim wsporniku 3 m: jedna postać poprzeczna do sprawdzenia ręcznie, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "Rama dwukondygnacyjna",
+        "blurb": "Sztywne stropy po 4 t na podatnych słupach: w 1. postaci kondygnacje drgają razem, w 2. przeciwnie."
+      },
+      "beamOwnMass": {
+        "title": "Belka z masą własną",
+        "blurb": "Belka swobodnie podparta 6 m o masie 50 kg/m: jej postacie to półfale sinusoidy, (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam jest dostępny po polsku.",
     "switch": "Przełącz na polski",
     "dismiss": "Nie, dziękuję"
+  },
+  "analysis": {
+    "title": "Analiza",
+    "static": "Statyka liniowa",
+    "modal": "Modalna",
+    "mode": "Postać",
+    "modeOf": "Postać {n} z {count}",
+    "previousMode": "Poprzednia postać",
+    "nextMode": "Następna postać",
+    "play": "Odtwórz",
+    "pause": "Wstrzymaj",
+    "noMass": "Umieść masę w węźle lub wzdłuż elementu, aby zobaczyć, jak drga konstrukcja.",
+    "modeShape": "Postać drgań własnych",
+    "masses": "Masy",
+    "noModes": "Masy są tam, gdzie nic nie może się poruszyć: umieść masę tam, gdzie konstrukcja może drgać.",
+    "shapeNote": "Postać {n} w węzłach, przeskalowana tak, by największe przemieszczenie wynosiło 1; obroty w tej samej proporcji.",
+    "modes": "Postacie"
   }
 }

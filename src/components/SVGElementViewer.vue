@@ -104,6 +104,11 @@ const props = withDefaults(
      * canvas does with the plot renderer; the dimension lines stay. The layers follow the show* props.
      */
     plot?: EditorLook | null;
+    /** Which analysis' loads are drawn: the forces, or the masses (plot only) */
+    analysis?: 'static' | 'modal';
+    /** The modal analysis and the mode to draw as the deformed shape, its masses as the loads (plot only) */
+    modal?: object | null;
+    mode?: number;
     /** The canvas it is drawn on: the light one unless given, as in an export (see drawingVars) */
     theme?: ThemeName;
   }>(),
@@ -158,6 +163,9 @@ const props = withDefaults(
     zoomEnabled: false,
     fontSize: 13,
     plot: null,
+    analysis: 'static',
+    modal: null,
+    mode: undefined,
   }
 );
 
@@ -193,7 +201,10 @@ const readPlotModel = () => {
     return;
   }
   try {
-    plotModel.value = readEditorModel(props.solver);
+    plotModel.value =
+      props.modal && props.mode !== undefined
+        ? readEditorModel(props.modal, 'modal', props.mode)
+        : readEditorModel(props.solver, props.analysis);
   } catch (error) {
     console.warn('[plot renderer] cannot read the model', error);
     plotModel.value = null;
@@ -242,7 +253,8 @@ const plotDiagramScale = computed(() => ({
   N: normalForceScale.value * props.resultsScalePx,
   V: shearForceScale.value * props.resultsScalePx,
   M: bendingMomentScale.value * props.resultsScalePx,
-  w: defoScale.value * props.resultsScalePx,
+  // A mode is drawn at its own size: its largest displacement at the deformed shape's size
+  w: props.modal ? undefined : defoScale.value * props.resultsScalePx,
 }));
 
 const updateResultScales = () => {

@@ -79,7 +79,8 @@
     "hingeEnd": "終端ヒンジ",
     "hinge": "ヒンジ",
     "from": "始端",
-    "to": "終端"
+    "to": "終端",
+    "splitInHalf": "中央で分割"
   },
   "loads": {
     "addNodalLoad": "節点荷重を追加",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "全体座標軸",
     "nodeAxes": "節点座標軸",
-    "alongSupportAxes": "支点自身の座標軸に沿って。"
+    "alongSupportAxes": "支点自身の座標軸に沿って。",
+    "nodalMass": "節点質量",
+    "elementMass": "要素質量",
+    "addNodalMass": "節点質量を追加",
+    "addElementMass": "要素質量を追加",
+    "mass": "質量"
   },
   "tabs": {
     "nodes": "節点",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "この断面は骨組の平面に対して対称ではありません。2D 解析が厳密に成り立つのは、床スラブや密に配置したブレースなどによって、部材が全長にわたり面外方向（画面に垂直な方向）のたわみとねじれを拘束されている場合だけです。節点の支点だけでは不十分です。拘束のない部材では、荷重がせん断中心からずれて作用するためねじれも生じますが、このねじれはたわみに含まれません。",
       "outOfPlaneRestrained": "全長にわたり面外変形とねじれを拘束：{inertia}",
       "outOfPlaneFree": "面外たわみは自由（ねじれは考慮しない）：{inertia}"
+    },
+    "mass": {
+      "edit": "質量を編集"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "寸法線",
     "nodal-load": "節点荷重",
     "element-load": "要素荷重",
-    "prescribedbc-load": "強制変位"
+    "prescribedbc-load": "強制変位",
+    "nodal-mass": "節点質量",
+    "element-mass": "要素質量"
   },
   "validators": {
     "enterValue": "値を入力してください",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "温度荷重",
         "blurb": "一様な温度変化と上下面の温度差を受ける、スパン 8 m の単純梁。"
+      },
+      "massOnCantilever": {
+        "title": "片持ち梁の質量",
+        "blurb": "軽い3 mの片持ち梁の先端に500 kgの質量：手計算で確かめられる横方向の1つのモード、ω² = 3EI/mL³。"
+      },
+      "shearFrame": {
+        "title": "2層せん断フレーム",
+        "blurb": "柔らかい柱の上の4 tの剛な床：1次モードでは各層が同じ向きに、2次モードでは逆向きに揺れます。"
+      },
+      "beamOwnMass": {
+        "title": "自重を持つ梁",
+        "blurb": "50 kg/mの6 m単純梁：モードは半波長の正弦波、(nπ/L)²√(EI/μ)。"
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam は日本語でもご利用いただけます。",
     "switch": "日本語に切り替える",
     "dismiss": "今はしない"
+  },
+  "analysis": {
+    "title": "解析",
+    "static": "線形静的",
+    "modal": "固有値",
+    "mode": "モード",
+    "modeOf": "モード {n} / {count}",
+    "previousMode": "前のモード",
+    "nextMode": "次のモード",
+    "play": "再生",
+    "pause": "一時停止",
+    "noMass": "節点または要素に質量を置くと、構造物の振動の様子が見られます。",
+    "modeShape": "モード形",
+    "masses": "質量",
+    "noModes": "質量が動けない位置にしかありません。構造物が振動できる位置に質量を置いてください。",
+    "shapeNote": "節点でのモード {n}。最大変位が 1 になるよう正規化し、回転も同じ比率で表示。",
+    "modes": "モード"
   }
 }

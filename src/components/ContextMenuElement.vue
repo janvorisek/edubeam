@@ -1,15 +1,21 @@
 <script setup lang="ts">
 import { openModal } from 'jenesius-vue-modal';
 import AddElementLoadDialog from './dialogs/AddElementLoad.vue';
+import MassDialog from './dialogs/MassDialog.vue';
+import LoadIcon from './LoadIcon.vue';
+import { useViewerStore } from '@/store/viewer';
 import { useProjectStore } from '@/store/project';
 import { useLayoutStore } from '@/store/layout';
 import StiffnessMatrix from './StiffnessMatrix.vue';
 import SectionThumbnail from './SectionThumbnail.vue';
 import '@/types/crossSection';
 import { ref, computed, onMounted, watch } from 'vue';
-import { deleteElement, setUnsolved, solve, toggleArray } from '../utils';
+import { deleteElement, executeModelMutationWithUndo, setUnsolved, solve, toggleArray } from '../utils';
+import { splitBeamInHalf } from '@/utils/splitBeam';
+import type { Beam2D } from '@edubeam/fem';
 
 const projectStore = useProjectStore();
+const viewerStore = useViewerStore();
 
 /** A different material or cross section is a different structure: it has to be solved again. */
 const resolveAgain = () => {
@@ -29,6 +35,19 @@ const n2 = ref('');
 const element = computed(() => {
   return useProjectStore().solver.domain.getElement(projectStore.selection.label);
 });
+
+/** A node at the middle and the member in two there, as one undo step: a finer model in one click */
+const splitInHalf = () => {
+  const beam = element.value as Beam2D | undefined;
+  if (projectStore.selection.type !== 'element' || !beam) return;
+  executeModelMutationWithUndo(() => {
+    setUnsolved();
+    splitBeamInHalf(projectStore.solver, beam);
+  });
+  projectStore.clearSelection();
+  projectStore.clearSelection2();
+  solve();
+};
 
 const removeElement = () => {
   if (projectStore.selection.type !== 'element' || projectStore.selection.label === null) return;
@@ -140,7 +159,21 @@ watch([n1, n2], () => {
       </v-menu>
     </v-list-item>
     <v-list-item
-      v-if="projectStore.selection.type === 'element'"
+      v-if="projectStore.selection.type === 'element' && viewerStore.analysis === 'modal'"
+      link
+      class="text-body-2"
+      @click="
+        openModal(MassDialog, { kind: 'element', target: String(projectStore.selection.label) });
+        projectStore.selection.type = null;
+      "
+    >
+      <template #prepend>
+        <div class="pr-2"><LoadIcon type="memberMass" :size="16" /></div>
+      </template>
+      {{ $t('loads.addElementMass') }}
+    </v-list-item>
+    <v-list-item
+      v-else-if="projectStore.selection.type === 'element'"
       link
       class="text-body-2"
       @click="
@@ -152,6 +185,12 @@ watch([n1, n2], () => {
         <div class="pr-2"><v-icon size="16" icon="mdi-arrow-down-thin" /></div>
       </template>
       {{ $t('loads.addLoad') }}
+    </v-list-item>
+    <v-list-item v-if="projectStore.selection.type === 'element'" link class="text-body-2" @click="splitInHalf">
+      <template #prepend>
+        <div class="pr-2"><v-icon size="16" icon="mdi-vector-point-plus" /></div>
+      </template>
+      {{ $t('elements.splitInHalf') }}
     </v-list-item>
     <v-list-item
       v-if="projectStore.selection.type === 'element'"

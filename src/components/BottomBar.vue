@@ -213,7 +213,27 @@
             </div>
           </template>
           <template #item.loads="{ item }">
-            <div class="d-flex align-center" style="height: 28px">
+            <!-- In the modal analysis a node's loads are its masses -->
+            <div v-if="viewerStore.analysis === 'modal'" class="d-flex align-center" style="height: 28px">
+              <v-btn
+                icon="mdi-plus-circle"
+                density="compact"
+                variant="text"
+                :title="$t('loads.addNodalMass')"
+                :aria-label="$t('loads.addNodalMass')"
+                @click="openModal(MassDialog, { kind: 'node', target: String(item.label) })"
+              />
+              <v-chip-group v-if="nodeMassChips(item).length > 0">
+                <v-chip
+                  v-for="chip in nodeMassChips(item)"
+                  :key="chip.index"
+                  density="compact"
+                  @click="openModal(MassDialog, { kind: 'node', index: chip.index })"
+                  >{{ chip.text }}</v-chip
+                >
+              </v-chip-group>
+            </div>
+            <div v-else class="d-flex align-center" style="height: 28px">
               <v-btn
                 icon="mdi-plus-circle"
                 density="compact"
@@ -424,23 +444,29 @@
               />
             </div>
           </template>
-          <template #item.diagonalMassMatrix="{ item }">
-            <select
-              v-model="item.diagonalMassMatrix"
-              class="mini-select flex-shrink-0"
-              style="width: 100%"
-              @change="
-                setUnsolved();
-                solve();
-              "
-            >
-              <option :value="false">consistent</option>
-              <option :value="true">lumped</option>
-            </select>
-          </template>
           <template #item.loads="{ item }">
+            <!-- In the modal analysis an element's loads are its masses -->
+            <div v-if="viewerStore.analysis === 'modal'" class="d-flex align-center" style="height: 28px">
+              <v-btn
+                icon="mdi-plus-circle"
+                density="compact"
+                variant="text"
+                :title="$t('loads.addElementMass')"
+                :aria-label="$t('loads.addElementMass')"
+                @click="openModal(MassDialog, { kind: 'element', target: String(item.label) })"
+              />
+              <v-chip-group v-if="elementMassChips(item).length > 0">
+                <v-chip
+                  v-for="chip in elementMassChips(item)"
+                  :key="chip.index"
+                  density="compact"
+                  @click="openModal(MassDialog, { kind: 'element', index: chip.index })"
+                  >{{ chip.text }}</v-chip
+                >
+              </v-chip-group>
+            </div>
             <!-- As tall as the other tables' rows, as the nodes' loads are: a chip group pads itself out -->
-            <div class="d-flex align-center" style="height: 28px">
+            <div v-else class="d-flex align-center" style="height: 28px">
               <v-btn
                 icon="mdi-plus-circle"
                 density="compact"
@@ -499,288 +525,100 @@
         :reverse-transition="false"
         :style="`height: ${props.height - 36}px`"
       >
-        <div class="border-b border-t">
-          <v-btn
-            size="small"
-            variant="flat"
-            color="secondary"
-            :rounded="0"
-            @click.stop="if (useProjectStore().solver.domain.nodes.size > 0) openModal(AddNodalLoad);"
+        <template v-if="viewerStore.analysis !== 'modal'">
+          <div class="border-b border-t">
+            <v-btn
+              size="small"
+              variant="flat"
+              color="secondary"
+              :rounded="0"
+              @click.stop="if (useProjectStore().solver.domain.nodes.size > 0) openModal(AddNodalLoad);"
+            >
+              <v-icon small>mdi-plus</v-icon> {{ $t('loads.addNodalLoad') }}
+            </v-btn>
+            <v-btn
+              size="small"
+              variant="flat"
+              color="secondary"
+              style="border-left: 1px solid rgba(var(--v-border-color), 0.2)"
+              :rounded="0"
+              @click.stop="if (useProjectStore().solver.domain.elements.size > 0) openModal(AddElementLoad);"
+            >
+              <v-icon small>mdi-plus</v-icon> {{ $t('loads.addElementLoad') }}
+            </v-btn>
+          </div>
+          <v-data-table-virtual
+            v-if="appStore.bottomBarTab === 'tab-loads'"
+            :key="settledHeight"
+            item-height="36"
+            :headers="headers.loads"
+            :items="loads"
+            :row-props="loadRowProps"
+            density="compact"
+            :height="props.height - 36 - 30"
+            fixed-header
+            mobile-breakpoint="0"
+            item-key="label"
+            sort-asc-icon="mdi-menu-up"
+            sort-desc-icon="mdi-menu-down"
           >
-            <v-icon small>mdi-plus</v-icon> {{ $t('loads.addNodalLoad') }}
-          </v-btn>
-          <v-btn
-            size="small"
-            variant="flat"
-            color="secondary"
-            style="border-left: 1px solid rgba(var(--v-border-color), 0.2)"
-            :rounded="0"
-            @click.stop="if (useProjectStore().solver.domain.elements.size > 0) openModal(AddElementLoad);"
-          >
-            <v-icon small>mdi-plus</v-icon> {{ $t('loads.addElementLoad') }}
-          </v-btn>
-        </div>
-        <v-data-table-virtual
-          v-if="appStore.bottomBarTab === 'tab-loads'"
-          :key="settledHeight"
-          item-height="36"
-          :headers="headers.loads"
-          :items="loads"
-          :row-props="loadRowProps"
-          density="compact"
-          :height="props.height - 36 - 30"
-          fixed-header
-          mobile-breakpoint="0"
-          item-key="label"
-          sort-asc-icon="mdi-menu-up"
-          sort-desc-icon="mdi-menu-down"
-        >
-          <template #headers="{ columns, isSorted, getSortIcon, toggleSort }">
-            <tr>
-              <template v-for="column in columns" :key="column.key">
-                <th
-                  :class="{ 'v-data-table__th--sorted': isSorted(column) }"
-                  class="v-data-table__td v-data-table-column--align-start v-data-table__th v-data-table__th--sortable"
-                >
-                  <div class="v-data-table-header__content">
-                    <div class="cursor-pointer" @click="() => toggleSort(column)">
-                      {{ capitalize($t(column.title)) }}
-                      <span
-                        v-if="column.units"
-                        class="font-weight-regular"
-                        v-html="`[${formatMeasureAsHTML(appStore.units[column.units])}]`"
-                      ></span>
+            <template #headers="{ columns, isSorted, getSortIcon, toggleSort }">
+              <tr>
+                <template v-for="column in columns" :key="column.key">
+                  <th
+                    :class="{ 'v-data-table__th--sorted': isSorted(column) }"
+                    class="v-data-table__td v-data-table-column--align-start v-data-table__th v-data-table__th--sortable"
+                  >
+                    <div class="v-data-table-header__content">
+                      <div class="cursor-pointer" @click="() => toggleSort(column)">
+                        {{ capitalize($t(column.title)) }}
+                        <span
+                          v-if="column.units"
+                          class="font-weight-regular"
+                          v-html="`[${formatMeasureAsHTML(appStore.units[column.units])}]`"
+                        ></span>
+                      </div>
+                      <HelpTip v-if="column.help" :topic="column.help" location="top" />
+                      <v-icon
+                        v-if="column.sortable"
+                        :icon="getSortIcon(column)"
+                        class="v-data-table-header__sort-icon"
+                      ></v-icon>
+                      <v-icon v-if="column.removable" icon="$close" @click="() => remove(column.key)"></v-icon>
                     </div>
-                    <HelpTip v-if="column.help" :topic="column.help" location="top" />
-                    <v-icon
-                      v-if="column.sortable"
-                      :icon="getSortIcon(column)"
-                      class="v-data-table-header__sort-icon"
-                    ></v-icon>
-                    <v-icon v-if="column.removable" icon="$close" @click="() => remove(column.key)"></v-icon>
-                  </div>
-                </th>
-              </template>
-            </tr>
-          </template>
+                  </th>
+                </template>
+              </tr>
+            </template>
 
-          <template #item.type="{ item }">
-            <span v-if="item.type === 'node'" class="text-no-wrap">{{ $t('loads.nodalLoad') }}</span>
-            <span v-if="item.type === 'element'" class="text-no-wrap">
-              <template v-if="item.ref instanceof BeamElementUniformEdgeLoad">
-                {{ $t('loadType.udl') }}
-              </template>
-              <template v-else-if="item.ref instanceof BeamElementTrapezoidalEdgeLoad">
-                {{ $t('loadType.trapezoidal') }}
-              </template>
-              <template v-else-if="item.ref instanceof BeamConcentratedLoad">
-                {{ $t('loadType.concentrated') }}
-              </template>
-              <template v-else-if="loadType(item.ref) === 'temperature'">
-                {{ $t('loadType.temperature') }}
-              </template>
-            </span>
-            <span v-if="item.type === 'prescribed'" class="text-no-wrap">{{ $t('loads.prescribedDisplacement') }}</span>
-          </template>
+            <template #item.type="{ item }">
+              <span v-if="item.type === 'node'" class="text-no-wrap">{{ $t('loads.nodalLoad') }}</span>
+              <span v-if="item.type === 'element'" class="text-no-wrap">
+                <template v-if="item.ref instanceof BeamElementUniformEdgeLoad">
+                  {{ $t('loadType.udl') }}
+                </template>
+                <template v-else-if="item.ref instanceof BeamElementTrapezoidalEdgeLoad">
+                  {{ $t('loadType.trapezoidal') }}
+                </template>
+                <template v-else-if="item.ref instanceof BeamConcentratedLoad">
+                  {{ $t('loadType.concentrated') }}
+                </template>
+                <template v-else-if="loadType(item.ref) === 'temperature'">
+                  {{ $t('loadType.temperature') }}
+                </template>
+              </span>
+              <span v-if="item.type === 'prescribed'" class="text-no-wrap">{{
+                $t('loads.prescribedDisplacement')
+              }}</span>
+            </template>
 
-          <template #item.load.values="{ item }">
-            <div v-if="item.type === 'node'" class="d-flex">
-              <div class="inline-edit-group load mr-2">
-                <label class="input-before">F<sub>x</sub></label>
-                <input
-                  :value="appStore.convertForce(inPlaneValues(item.ref.values)[0])"
-                  class="inline-edit"
-                  @keydown="checkNumber($event)"
-                  @change="
-                    changeSetArrayItem(
-                      item.ref,
-                      'values',
-                      0,
-                      $event.target as HTMLInputElement,
-                      appStore.convertInverseForce
-                    )
-                  "
-                />
-                <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Force)"></div>
-              </div>
-              <div class="inline-edit-group load mr-2">
-                <span class="input-before"
-                  >F<sub>{{ appStore.axes.v }}</sub></span
-                >
-                <input
-                  :value="appStore.vertical(appStore.convertForce(inPlaneValues(item.ref.values)[2]))"
-                  class="inline-edit"
-                  @keydown="checkNumber($event)"
-                  @change="
-                    changeSetArrayItem(item.ref, 'values', 2, $event.target as HTMLInputElement, (v) =>
-                      appStore.vertical(appStore.convertInverseForce(v))
-                    )
-                  "
-                />
-                <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Force)"></div>
-              </div>
-              <div class="inline-edit-group load">
-                <span class="input-before"
-                  >M<sub>{{ appStore.axes.r }}</sub></span
-                >
-                <input
-                  :value="appStore.convertMoment(inPlaneValues(item.ref.values)[4])"
-                  class="inline-edit"
-                  @keydown="checkNumber($event)"
-                  @change="
-                    changeSetArrayItem(
-                      item.ref,
-                      'values',
-                      4,
-                      $event.target as HTMLInputElement,
-                      appStore.convertInverseMoment
-                    )
-                  "
-                />
-                <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Moment)"></div>
-              </div>
-            </div>
-
-            <div v-if="item.type === 'prescribed'" class="d-flex">
-              <div class="inline-edit-group load mr-2" :class="{ disabled: !isDofSupported(item.target, DofID.Dx) }">
-                <label class="input-before">D<sub>x</sub></label>
-                <input
-                  :value="appStore.convertDisplacement(inPlaneValues(item.ref.prescribedValues)[0])"
-                  class="inline-edit"
-                  :disabled="!isDofSupported(item.target, DofID.Dx)"
-                  @keydown="checkNumber($event)"
-                  @change="
-                    changeSetArrayItem(
-                      item.ref,
-                      'prescribedValues',
-                      0,
-                      $event.target as HTMLInputElement,
-                      appStore.convertInverseDisplacement
-                    )
-                  "
-                />
-                <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Displacement)"></div>
-              </div>
-              <div class="inline-edit-group load mr-2" :class="{ disabled: !isDofSupported(item.target, DofID.Dz) }">
-                <span class="input-before"
-                  >D<sub>{{ appStore.axes.v }}</sub></span
-                >
-                <input
-                  :value="appStore.vertical(appStore.convertDisplacement(inPlaneValues(item.ref.prescribedValues)[2]))"
-                  class="inline-edit"
-                  :disabled="!isDofSupported(item.target, DofID.Dz)"
-                  @keydown="checkNumber($event)"
-                  @change="
-                    changeSetArrayItem(item.ref, 'prescribedValues', 2, $event.target as HTMLInputElement, (v) =>
-                      appStore.vertical(appStore.convertInverseDisplacement(v))
-                    )
-                  "
-                />
-                <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Displacement)"></div>
-              </div>
-              <div class="inline-edit-group load" :class="{ disabled: !isDofSupported(item.target, DofID.Ry) }">
-                <span class="input-before"
-                  >R<sub>{{ appStore.axes.r }}</sub></span
-                >
-                <input
-                  :value="inPlaneValues(item.ref.prescribedValues)[4]"
-                  class="inline-edit"
-                  :disabled="!isDofSupported(item.target, DofID.Ry)"
-                  @keydown="checkNumber($event)"
-                  @change="
-                    changeSetArrayItem(item.ref, 'prescribedValues', 4, $event.target as HTMLInputElement, (v) => v)
-                  "
-                />
-                <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Angle)"></div>
-              </div>
-            </div>
-
-            <div v-if="item.type === 'element'" class="d-flex flex-grow-0 align-content-center">
-              <template
-                v-if="loadType(item.ref) === 'trapezoidal' && item.ref instanceof BeamElementTrapezoidalEdgeLoad"
-              >
+            <template #item.load.values="{ item }">
+              <div v-if="item.type === 'node'" class="d-flex">
                 <div class="inline-edit-group load mr-2">
-                  <span class="input-before" v-html="'f<sub>x1</sub>'"></span>
+                  <label class="input-before">F<sub>x</sub></label>
                   <input
-                    :value="appStore.convertForceDistance(item.ref.startValues[0])"
+                    :value="appStore.convertForce(inPlaneValues(item.ref.values)[0])"
                     class="inline-edit"
-                    style="width: 60px"
-                    @keydown="checkNumber($event)"
-                    @change="
-                      changeSetArrayItem(
-                        item.ref,
-                        'startValues',
-                        0,
-                        $event.target as HTMLInputElement,
-                        appStore.convertInverseForceDistance
-                      )
-                    "
-                  />
-                  <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"></div>
-                </div>
-                <div class="inline-edit-group load mr-2">
-                  <span class="input-before" v-html="'f<sub>x2</sub>'"></span>
-                  <input
-                    :value="appStore.convertForceDistance(item.ref.endValues[0])"
-                    class="inline-edit"
-                    style="width: 60px"
-                    @keydown="checkNumber($event)"
-                    @change="
-                      changeSetArrayItem(
-                        item.ref,
-                        'endValues',
-                        0,
-                        $event.target as HTMLInputElement,
-                        appStore.convertInverseForceDistance
-                      )
-                    "
-                  />
-                  <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"></div>
-                </div>
-                <div class="inline-edit-group load mr-2">
-                  <span class="input-before" v-html="`f<sub>${appStore.axes.v}1</sub>`"></span>
-                  <input
-                    :value="appStore.vertical(appStore.convertForceDistance(item.ref.startValues[1]))"
-                    class="inline-edit"
-                    style="width: 60px"
-                    @keydown="checkNumber($event)"
-                    @change="
-                      changeSetArrayItem(item.ref, 'startValues', 1, $event.target as HTMLInputElement, (v) =>
-                        appStore.vertical(appStore.convertInverseForceDistance(v))
-                      )
-                    "
-                  />
-                  <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"></div>
-                </div>
-                <div class="inline-edit-group load mr-2">
-                  <span class="input-before" v-html="`f<sub>${appStore.axes.v}2</sub>`"></span>
-                  <input
-                    :value="appStore.vertical(appStore.convertForceDistance(item.ref.endValues[1]))"
-                    class="inline-edit"
-                    style="width: 60px"
-                    @keydown="checkNumber($event)"
-                    @change="
-                      changeSetArrayItem(item.ref, 'endValues', 1, $event.target as HTMLInputElement, (v) =>
-                        appStore.vertical(appStore.convertInverseForceDistance(v))
-                      )
-                    "
-                  />
-                  <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"></div>
-                </div>
-              </template>
-              <template v-else>
-                <div class="inline-edit-group load mr-2">
-                  <span v-if="loadType(item.ref) === 'udl'" class="input-before">f<sub>x</sub></span>
-                  <span v-else-if="loadType(item.ref) === 'concentrated'" class="input-before">F<sub>x</sub></span>
-                  <span
-                    v-else-if="loadType(item.ref) === 'temperature'"
-                    class="input-before"
-                    v-html="$t('loads.temperatureDeltaTs')"
-                  ></span>
-                  <input
-                    :value="elementLoadDisplayValue(item.ref, 0)"
-                    class="inline-edit"
-                    style="width: 60px"
                     @keydown="checkNumber($event)"
                     @change="
                       changeSetArrayItem(
@@ -788,40 +626,270 @@
                         'values',
                         0,
                         $event.target as HTMLInputElement,
-                        elementLoadInverseConverter(item.ref, 0)
+                        appStore.convertInverseForce
                       )
                     "
                   />
-                  <div
-                    v-if="loadType(item.ref) === 'udl'"
-                    class="input-after"
-                    v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"
-                  ></div>
-                  <div
-                    v-else-if="loadType(item.ref) === 'concentrated'"
-                    class="input-after"
-                    v-html="formatMeasureAsHTML(appStore.units.Force)"
-                  ></div>
-                  <div
-                    v-else-if="loadType(item.ref) === 'temperature'"
-                    class="input-after"
-                    v-html="formatMeasureAsHTML(appStore.units.Temperature)"
-                  ></div>
+                  <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Force)"></div>
                 </div>
                 <div class="inline-edit-group load mr-2">
-                  <span v-if="loadType(item.ref) === 'udl'" class="input-before"
-                    >f<sub>{{ appStore.axes.v }}</sub></span
-                  >
-                  <span v-else-if="loadType(item.ref) === 'concentrated'" class="input-before"
+                  <span class="input-before"
                     >F<sub>{{ appStore.axes.v }}</sub></span
                   >
-                  <span
-                    v-else-if="loadType(item.ref) === 'temperature'"
-                    class="input-before"
-                    v-html="$t('loads.temperatureDeltaTbt')"
-                  ></span>
                   <input
-                    :value="elementLoadDisplayValue(item.ref, 1)"
+                    :value="appStore.vertical(appStore.convertForce(inPlaneValues(item.ref.values)[2]))"
+                    class="inline-edit"
+                    @keydown="checkNumber($event)"
+                    @change="
+                      changeSetArrayItem(item.ref, 'values', 2, $event.target as HTMLInputElement, (v) =>
+                        appStore.vertical(appStore.convertInverseForce(v))
+                      )
+                    "
+                  />
+                  <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Force)"></div>
+                </div>
+                <div class="inline-edit-group load">
+                  <span class="input-before"
+                    >M<sub>{{ appStore.axes.r }}</sub></span
+                  >
+                  <input
+                    :value="appStore.convertMoment(inPlaneValues(item.ref.values)[4])"
+                    class="inline-edit"
+                    @keydown="checkNumber($event)"
+                    @change="
+                      changeSetArrayItem(
+                        item.ref,
+                        'values',
+                        4,
+                        $event.target as HTMLInputElement,
+                        appStore.convertInverseMoment
+                      )
+                    "
+                  />
+                  <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Moment)"></div>
+                </div>
+              </div>
+
+              <div v-if="item.type === 'prescribed'" class="d-flex">
+                <div class="inline-edit-group load mr-2" :class="{ disabled: !isDofSupported(item.target, DofID.Dx) }">
+                  <label class="input-before">D<sub>x</sub></label>
+                  <input
+                    :value="appStore.convertDisplacement(inPlaneValues(item.ref.prescribedValues)[0])"
+                    class="inline-edit"
+                    :disabled="!isDofSupported(item.target, DofID.Dx)"
+                    @keydown="checkNumber($event)"
+                    @change="
+                      changeSetArrayItem(
+                        item.ref,
+                        'prescribedValues',
+                        0,
+                        $event.target as HTMLInputElement,
+                        appStore.convertInverseDisplacement
+                      )
+                    "
+                  />
+                  <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Displacement)"></div>
+                </div>
+                <div class="inline-edit-group load mr-2" :class="{ disabled: !isDofSupported(item.target, DofID.Dz) }">
+                  <span class="input-before"
+                    >D<sub>{{ appStore.axes.v }}</sub></span
+                  >
+                  <input
+                    :value="
+                      appStore.vertical(appStore.convertDisplacement(inPlaneValues(item.ref.prescribedValues)[2]))
+                    "
+                    class="inline-edit"
+                    :disabled="!isDofSupported(item.target, DofID.Dz)"
+                    @keydown="checkNumber($event)"
+                    @change="
+                      changeSetArrayItem(item.ref, 'prescribedValues', 2, $event.target as HTMLInputElement, (v) =>
+                        appStore.vertical(appStore.convertInverseDisplacement(v))
+                      )
+                    "
+                  />
+                  <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Displacement)"></div>
+                </div>
+                <div class="inline-edit-group load" :class="{ disabled: !isDofSupported(item.target, DofID.Ry) }">
+                  <span class="input-before"
+                    >R<sub>{{ appStore.axes.r }}</sub></span
+                  >
+                  <input
+                    :value="inPlaneValues(item.ref.prescribedValues)[4]"
+                    class="inline-edit"
+                    :disabled="!isDofSupported(item.target, DofID.Ry)"
+                    @keydown="checkNumber($event)"
+                    @change="
+                      changeSetArrayItem(item.ref, 'prescribedValues', 4, $event.target as HTMLInputElement, (v) => v)
+                    "
+                  />
+                  <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Angle)"></div>
+                </div>
+              </div>
+
+              <div v-if="item.type === 'element'" class="d-flex flex-grow-0 align-content-center">
+                <template
+                  v-if="loadType(item.ref) === 'trapezoidal' && item.ref instanceof BeamElementTrapezoidalEdgeLoad"
+                >
+                  <div class="inline-edit-group load mr-2">
+                    <span class="input-before" v-html="'f<sub>x1</sub>'"></span>
+                    <input
+                      :value="appStore.convertForceDistance(item.ref.startValues[0])"
+                      class="inline-edit"
+                      style="width: 60px"
+                      @keydown="checkNumber($event)"
+                      @change="
+                        changeSetArrayItem(
+                          item.ref,
+                          'startValues',
+                          0,
+                          $event.target as HTMLInputElement,
+                          appStore.convertInverseForceDistance
+                        )
+                      "
+                    />
+                    <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"></div>
+                  </div>
+                  <div class="inline-edit-group load mr-2">
+                    <span class="input-before" v-html="'f<sub>x2</sub>'"></span>
+                    <input
+                      :value="appStore.convertForceDistance(item.ref.endValues[0])"
+                      class="inline-edit"
+                      style="width: 60px"
+                      @keydown="checkNumber($event)"
+                      @change="
+                        changeSetArrayItem(
+                          item.ref,
+                          'endValues',
+                          0,
+                          $event.target as HTMLInputElement,
+                          appStore.convertInverseForceDistance
+                        )
+                      "
+                    />
+                    <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"></div>
+                  </div>
+                  <div class="inline-edit-group load mr-2">
+                    <span class="input-before" v-html="`f<sub>${appStore.axes.v}1</sub>`"></span>
+                    <input
+                      :value="appStore.vertical(appStore.convertForceDistance(item.ref.startValues[1]))"
+                      class="inline-edit"
+                      style="width: 60px"
+                      @keydown="checkNumber($event)"
+                      @change="
+                        changeSetArrayItem(item.ref, 'startValues', 1, $event.target as HTMLInputElement, (v) =>
+                          appStore.vertical(appStore.convertInverseForceDistance(v))
+                        )
+                      "
+                    />
+                    <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"></div>
+                  </div>
+                  <div class="inline-edit-group load mr-2">
+                    <span class="input-before" v-html="`f<sub>${appStore.axes.v}2</sub>`"></span>
+                    <input
+                      :value="appStore.vertical(appStore.convertForceDistance(item.ref.endValues[1]))"
+                      class="inline-edit"
+                      style="width: 60px"
+                      @keydown="checkNumber($event)"
+                      @change="
+                        changeSetArrayItem(item.ref, 'endValues', 1, $event.target as HTMLInputElement, (v) =>
+                          appStore.vertical(appStore.convertInverseForceDistance(v))
+                        )
+                      "
+                    />
+                    <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"></div>
+                  </div>
+                </template>
+                <template v-else>
+                  <div class="inline-edit-group load mr-2">
+                    <span v-if="loadType(item.ref) === 'udl'" class="input-before">f<sub>x</sub></span>
+                    <span v-else-if="loadType(item.ref) === 'concentrated'" class="input-before">F<sub>x</sub></span>
+                    <span
+                      v-else-if="loadType(item.ref) === 'temperature'"
+                      class="input-before"
+                      v-html="$t('loads.temperatureDeltaTs')"
+                    ></span>
+                    <input
+                      :value="elementLoadDisplayValue(item.ref, 0)"
+                      class="inline-edit"
+                      style="width: 60px"
+                      @keydown="checkNumber($event)"
+                      @change="
+                        changeSetArrayItem(
+                          item.ref,
+                          'values',
+                          0,
+                          $event.target as HTMLInputElement,
+                          elementLoadInverseConverter(item.ref, 0)
+                        )
+                      "
+                    />
+                    <div
+                      v-if="loadType(item.ref) === 'udl'"
+                      class="input-after"
+                      v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"
+                    ></div>
+                    <div
+                      v-else-if="loadType(item.ref) === 'concentrated'"
+                      class="input-after"
+                      v-html="formatMeasureAsHTML(appStore.units.Force)"
+                    ></div>
+                    <div
+                      v-else-if="loadType(item.ref) === 'temperature'"
+                      class="input-after"
+                      v-html="formatMeasureAsHTML(appStore.units.Temperature)"
+                    ></div>
+                  </div>
+                  <div class="inline-edit-group load mr-2">
+                    <span v-if="loadType(item.ref) === 'udl'" class="input-before"
+                      >f<sub>{{ appStore.axes.v }}</sub></span
+                    >
+                    <span v-else-if="loadType(item.ref) === 'concentrated'" class="input-before"
+                      >F<sub>{{ appStore.axes.v }}</sub></span
+                    >
+                    <span
+                      v-else-if="loadType(item.ref) === 'temperature'"
+                      class="input-before"
+                      v-html="$t('loads.temperatureDeltaTbt')"
+                    ></span>
+                    <input
+                      :value="elementLoadDisplayValue(item.ref, 1)"
+                      class="inline-edit"
+                      style="width: 60px"
+                      @keydown="checkNumber($event)"
+                      @change="
+                        changeSetArrayItem(
+                          item.ref,
+                          'values',
+                          1,
+                          $event.target as HTMLInputElement,
+                          elementLoadInverseConverter(item.ref, 1)
+                        )
+                      "
+                    />
+                    <div
+                      v-if="loadType(item.ref) === 'udl'"
+                      class="input-after"
+                      v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"
+                    ></div>
+                    <div
+                      v-else-if="loadType(item.ref) === 'concentrated'"
+                      class="input-after"
+                      v-html="formatMeasureAsHTML(appStore.units.Force)"
+                    ></div>
+                    <div
+                      v-else-if="loadType(item.ref) === 'temperature'"
+                      class="input-after"
+                      v-html="formatMeasureAsHTML(appStore.units.Temperature)"
+                    ></div>
+                  </div>
+                </template>
+
+                <div v-if="item.ref instanceof BeamConcentratedLoad" class="inline-edit-group load mr-2">
+                  <span class="input-before"
+                    >M<sub>{{ appStore.axes.r }}</sub></span
+                  >
+                  <input
+                    :value="appStore.convertMoment(item.ref.values[2])"
                     class="inline-edit"
                     style="width: 60px"
                     @keydown="checkNumber($event)"
@@ -829,162 +897,127 @@
                       changeSetArrayItem(
                         item.ref,
                         'values',
-                        1,
+                        2,
                         $event.target as HTMLInputElement,
-                        elementLoadInverseConverter(item.ref, 1)
+                        appStore.convertInverseMoment
                       )
                     "
                   />
+                  <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Moment)"></div>
+                </div>
+
+                <div v-if="item.ref instanceof BeamConcentratedLoad" class="inline-edit-group load mr-2">
+                  <span class="input-before">d</span>
+                  <input
+                    :value="appStore.convertLength(item.ref.values[3])"
+                    :title="loadPositionRange(item.ref)"
+                    class="inline-edit"
+                    style="width: 60px"
+                    @keydown="checkNumber($event)"
+                    @change="setLoadPosition(item.ref, $event.target as HTMLInputElement)"
+                  />
                   <div
-                    v-if="loadType(item.ref) === 'udl'"
+                    v-if="item.ref instanceof BeamElementUniformEdgeLoad"
                     class="input-after"
                     v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"
                   ></div>
                   <div
-                    v-else-if="loadType(item.ref) === 'concentrated'"
+                    v-else-if="item.ref instanceof BeamConcentratedLoad"
                     class="input-after"
-                    v-html="formatMeasureAsHTML(appStore.units.Force)"
-                  ></div>
-                  <div
-                    v-else-if="loadType(item.ref) === 'temperature'"
-                    class="input-after"
-                    v-html="formatMeasureAsHTML(appStore.units.Temperature)"
+                    v-html="formatMeasureAsHTML(appStore.units.Length)"
                   ></div>
                 </div>
-              </template>
-
-              <div v-if="item.ref instanceof BeamConcentratedLoad" class="inline-edit-group load mr-2">
-                <span class="input-before"
-                  >M<sub>{{ appStore.axes.r }}</sub></span
+                <!-- TODO: Trapezoidal load cant render non LCS -->
+                <div
+                  v-if="item.ref instanceof BeamElementUniformEdgeLoad || item.ref instanceof BeamConcentratedLoad"
+                  v-tooltip="{ text: $t('common.lcs'), location: 'bottom', openOnClick: !deviceHasHover }"
+                  class="inline-edit-group"
                 >
-                <input
-                  :value="appStore.convertMoment(item.ref.values[2])"
-                  class="inline-edit"
-                  style="width: 60px"
-                  @keydown="checkNumber($event)"
-                  @change="
-                    changeSetArrayItem(
-                      item.ref,
-                      'values',
-                      2,
-                      $event.target as HTMLInputElement,
-                      appStore.convertInverseMoment
-                    )
-                  "
-                />
-                <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Moment)"></div>
-              </div>
-
-              <div v-if="item.ref instanceof BeamConcentratedLoad" class="inline-edit-group load mr-2">
-                <span class="input-before">d</span>
-                <input
-                  :value="appStore.convertLength(item.ref.values[3])"
-                  :title="loadPositionRange(item.ref)"
-                  class="inline-edit"
-                  style="width: 60px"
-                  @keydown="checkNumber($event)"
-                  @change="setLoadPosition(item.ref, $event.target as HTMLInputElement)"
-                />
-                <div
-                  v-if="item.ref instanceof BeamElementUniformEdgeLoad"
-                  class="input-after"
-                  v-html="formatMeasureAsHTML(appStore.units.ForceDistance)"
-                ></div>
-                <div
-                  v-else-if="item.ref instanceof BeamConcentratedLoad"
-                  class="input-after"
-                  v-html="formatMeasureAsHTML(appStore.units.Length)"
-                ></div>
-              </div>
-              <!-- TODO: Trapezoidal load cant render non LCS -->
-              <div
-                v-if="item.ref instanceof BeamElementUniformEdgeLoad || item.ref instanceof BeamConcentratedLoad"
-                v-tooltip="{ text: $t('common.lcs'), location: 'bottom', openOnClick: !deviceHasHover }"
-                class="inline-edit-group"
-              >
-                <span class="input-before">LCS</span>
-                <div class="inline-edit">
-                  <v-checkbox-btn
-                    :id="`bcs0-${item.label}`"
-                    density="compact"
-                    inline
-                    :model-value="item.ref.lcs"
-                    @click="toggleBoolean(item.ref, 'lcs')"
-                  />
+                  <span class="input-before">LCS</span>
+                  <div class="inline-edit">
+                    <v-checkbox-btn
+                      :id="`bcs0-${item.label}`"
+                      density="compact"
+                      inline
+                      :model-value="item.ref.lcs"
+                      @click="toggleBoolean(item.ref, 'lcs')"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          </template>
+            </template>
 
-          <template #item.target="{ item }">
-            <EntitySelect
-              v-if="item.type === 'node'"
-              :model-value="item.ref.target"
-              :items="nodes"
-              :prefix="$t('common.node')"
-              style="width: 100%"
-              @update:model-value="changeLoadTarget(item.ref, $event)"
-            />
-
-            <EntitySelect
-              v-else-if="item.type === 'prescribed'"
-              :model-value="item.ref.target"
-              :items="nodes.filter((n) => n.bcs.size > 0)"
-              :prefix="$t('common.node')"
-              style="width: 100%"
-              @update:model-value="changeLoadTarget(item.ref, $event)"
-            />
-
-            <EntitySelect
-              v-else-if="item.type === 'element'"
-              :model-value="item.ref.target"
-              :items="elements"
-              :prefix="$t('common.element')"
-              style="width: 100%"
-              @update:model-value="changeLoadTarget(item.ref, $event)"
-            />
-          </template>
-
-          <template #item.actions="{ item }">
-            <div class="d-flex">
-              <v-btn
-                density="compact"
-                variant="text"
-                icon="mdi-pencil"
-                :title="$t('loads.editLoad')"
-                :aria-label="$t('loads.editLoad')"
-                @click="openLoadEditor(item.type, item.index)"
-              ></v-btn>
-              <v-btn
-                v-if="item.type === 'element'"
-                density="compact"
-                variant="text"
-                icon="mdi-close"
-                :title="$t('common.delete')"
-                :aria-label="$t('common.delete')"
-                @click="deleteElementLoad(item.ref)"
-              ></v-btn>
-              <v-btn
+            <template #item.target="{ item }">
+              <EntitySelect
                 v-if="item.type === 'node'"
-                density="compact"
-                variant="text"
-                icon="mdi-close"
-                :title="$t('common.delete')"
-                :aria-label="$t('common.delete')"
-                @click="deleteNodalLoad(item.ref)"
-              ></v-btn>
-              <v-btn
-                v-if="item.type === 'prescribed'"
-                density="compact"
-                variant="text"
-                icon="mdi-close"
-                :title="$t('common.delete')"
-                :aria-label="$t('common.delete')"
-                @click="deletePrescribedDisplacement(item.ref)"
-              ></v-btn>
-            </div>
-          </template>
-        </v-data-table-virtual>
+                :model-value="item.ref.target"
+                :items="nodes"
+                :prefix="$t('common.node')"
+                style="width: 100%"
+                @update:model-value="changeLoadTarget(item.ref, $event)"
+              />
+
+              <EntitySelect
+                v-else-if="item.type === 'prescribed'"
+                :model-value="item.ref.target"
+                :items="nodes.filter((n) => n.bcs.size > 0)"
+                :prefix="$t('common.node')"
+                style="width: 100%"
+                @update:model-value="changeLoadTarget(item.ref, $event)"
+              />
+
+              <EntitySelect
+                v-else-if="item.type === 'element'"
+                :model-value="item.ref.target"
+                :items="elements"
+                :prefix="$t('common.element')"
+                style="width: 100%"
+                @update:model-value="changeLoadTarget(item.ref, $event)"
+              />
+            </template>
+
+            <template #item.actions="{ item }">
+              <div class="d-flex">
+                <v-btn
+                  density="compact"
+                  variant="text"
+                  icon="mdi-pencil"
+                  :title="$t('loads.editLoad')"
+                  :aria-label="$t('loads.editLoad')"
+                  @click="openLoadEditor(item.type, item.index)"
+                ></v-btn>
+                <v-btn
+                  v-if="item.type === 'element'"
+                  density="compact"
+                  variant="text"
+                  icon="mdi-close"
+                  :title="$t('common.delete')"
+                  :aria-label="$t('common.delete')"
+                  @click="deleteElementLoad(item.ref)"
+                ></v-btn>
+                <v-btn
+                  v-if="item.type === 'node'"
+                  density="compact"
+                  variant="text"
+                  icon="mdi-close"
+                  :title="$t('common.delete')"
+                  :aria-label="$t('common.delete')"
+                  @click="deleteNodalLoad(item.ref)"
+                ></v-btn>
+                <v-btn
+                  v-if="item.type === 'prescribed'"
+                  density="compact"
+                  variant="text"
+                  icon="mdi-close"
+                  :title="$t('common.delete')"
+                  :aria-label="$t('common.delete')"
+                  @click="deletePrescribedDisplacement(item.ref)"
+                ></v-btn>
+              </div>
+            </template>
+          </v-data-table-virtual>
+        </template>
+        <MassesTable v-else :height="props.height - 36" />
       </v-window-item>
 
       <v-window-item
@@ -1305,245 +1338,248 @@
         :transition="false"
         :reverse-transition="false"
       >
-        <div class="border-b border-t">
-          <v-btn
-            size="small"
-            variant="flat"
-            color="secondary"
-            :rounded="0"
-            @click="layoutStore.bottomBarResultsTab = 'nodes'"
-          >
-            <v-icon small>mdi-square-medium-outline</v-icon> {{ $t('results.nodal_results') }}
-          </v-btn>
-          <v-btn
-            size="small"
-            variant="flat"
-            color="secondary"
-            style="border-left: 1px solid rgba(var(--v-border-color), 0.2)"
-            :rounded="0"
-            @click="layoutStore.bottomBarResultsTab = 'elements'"
-          >
-            <v-icon small>mdi-vector-line</v-icon> {{ $t('results.element_results') }}
-          </v-btn>
-          <v-btn
-            v-tooltip="{ text: $t('results.exportHint'), location: 'bottom', openOnClick: !deviceHasHover }"
-            size="small"
-            variant="flat"
-            color="secondary"
-            style="border-left: 1px solid rgba(var(--v-border-color), 0.2)"
-            :rounded="0"
-            :disabled="!projStore.solver.loadCases[0].solved"
-            @click="exportResults"
-          >
-            <v-icon small>mdi-file-delimited-outline</v-icon> {{ $t('results.exportCsv') }}
-          </v-btn>
-          <v-btn
-            size="small"
-            variant="flat"
-            color="secondary"
-            style="border-left: 1px solid rgba(var(--v-border-color), 0.2)"
-            :rounded="0"
-            :disabled="!projStore.solver.loadCases[0].solved"
-            @click="copyResults"
-          >
-            <v-icon small>mdi-content-copy</v-icon> {{ $t('common.copy') }}
-          </v-btn>
-        </div>
-        <v-window v-model="layoutStore.bottomBarResultsTab" disabled>
-          <v-window-item value="nodes" :transition="false" :reverse-transition="false">
-            <v-data-table-virtual
-              v-if="appStore.bottomBarTab === 'tab-results'"
-              :key="settledHeight"
-              item-height="36"
-              :headers="headers.results"
-              :items="nodes"
-              density="compact"
-              :height="props.height - 36 - 30"
-              fixed-header
-              mobile-breakpoint="0"
-              item-key="label"
-              sort-asc-icon="mdi-menu-up"
-              sort-desc-icon="mdi-menu-down"
+        <template v-if="viewerStore.analysis !== 'modal'">
+          <div class="border-b border-t">
+            <v-btn
+              size="small"
+              variant="flat"
+              color="secondary"
+              :rounded="0"
+              @click="layoutStore.bottomBarResultsTab = 'nodes'"
             >
-              <template #headers="{ columns, isSorted, getSortIcon, toggleSort }">
-                <tr>
-                  <template v-for="column in columns" :key="column.key">
-                    <th
-                      :class="{ 'v-data-table__th--sorted': isSorted(column) }"
-                      class="v-data-table__td v-data-table-column--align-start v-data-table__th v-data-table__th--sortable"
-                    >
-                      <div class="v-data-table-header__content">
-                        <span class="cursor-pointer" @click="() => toggleSort(column)">{{
-                          capitalize($t(column.title))
-                        }}</span>
-                        <HelpTip v-if="column.help" :topic="column.help" location="top" />
-                        <v-icon
-                          v-if="column.sortable"
-                          :icon="getSortIcon(column)"
-                          class="v-data-table-header__sort-icon"
-                        ></v-icon>
-                        <v-icon v-if="column.removable" icon="$close" @click="() => remove(column.key)"></v-icon>
-                      </div>
-                    </th>
-                  </template>
-                </tr>
-              </template>
+              <v-icon small>mdi-square-medium-outline</v-icon> {{ $t('results.nodal_results') }}
+            </v-btn>
+            <v-btn
+              size="small"
+              variant="flat"
+              color="secondary"
+              style="border-left: 1px solid rgba(var(--v-border-color), 0.2)"
+              :rounded="0"
+              @click="layoutStore.bottomBarResultsTab = 'elements'"
+            >
+              <v-icon small>mdi-vector-line</v-icon> {{ $t('results.element_results') }}
+            </v-btn>
+            <v-btn
+              v-tooltip="{ text: $t('results.exportHint'), location: 'bottom', openOnClick: !deviceHasHover }"
+              size="small"
+              variant="flat"
+              color="secondary"
+              style="border-left: 1px solid rgba(var(--v-border-color), 0.2)"
+              :rounded="0"
+              :disabled="!projStore.solver.loadCases[0].solved"
+              @click="exportResults"
+            >
+              <v-icon small>mdi-file-delimited-outline</v-icon> {{ $t('results.exportCsv') }}
+            </v-btn>
+            <v-btn
+              size="small"
+              variant="flat"
+              color="secondary"
+              style="border-left: 1px solid rgba(var(--v-border-color), 0.2)"
+              :rounded="0"
+              :disabled="!projStore.solver.loadCases[0].solved"
+              @click="copyResults"
+            >
+              <v-icon small>mdi-content-copy</v-icon> {{ $t('common.copy') }}
+            </v-btn>
+          </div>
+          <v-window v-model="layoutStore.bottomBarResultsTab" disabled>
+            <v-window-item value="nodes" :transition="false" :reverse-transition="false">
+              <v-data-table-virtual
+                v-if="appStore.bottomBarTab === 'tab-results'"
+                :key="settledHeight"
+                item-height="36"
+                :headers="headers.results"
+                :items="nodes"
+                density="compact"
+                :height="props.height - 36 - 30"
+                fixed-header
+                mobile-breakpoint="0"
+                item-key="label"
+                sort-asc-icon="mdi-menu-up"
+                sort-desc-icon="mdi-menu-down"
+              >
+                <template #headers="{ columns, isSorted, getSortIcon, toggleSort }">
+                  <tr>
+                    <template v-for="column in columns" :key="column.key">
+                      <th
+                        :class="{ 'v-data-table__th--sorted': isSorted(column) }"
+                        class="v-data-table__td v-data-table-column--align-start v-data-table__th v-data-table__th--sortable"
+                      >
+                        <div class="v-data-table-header__content">
+                          <span class="cursor-pointer" @click="() => toggleSort(column)">{{
+                            capitalize($t(column.title))
+                          }}</span>
+                          <HelpTip v-if="column.help" :topic="column.help" location="top" />
+                          <v-icon
+                            v-if="column.sortable"
+                            :icon="getSortIcon(column)"
+                            class="v-data-table-header__sort-icon"
+                          ></v-icon>
+                          <v-icon v-if="column.removable" icon="$close" @click="() => remove(column.key)"></v-icon>
+                        </div>
+                      </th>
+                    </template>
+                  </tr>
+                </template>
 
-              <template #item.coords="{ item }">
-                <div class="d-flex text-right" style="font-variant-numeric: tabular-nums">
-                  <div class="inline-edit-group mr-2">
-                    <label class="input-before">D<sub>x</sub></label>
-                    <div
-                      v-if="
-                        projStore.solver.loadCases[0].solved &&
-                        projStore.beams.some((element) => element.nodes.includes(item.label))
-                      "
-                      class="inline-edit fw pl-1"
-                      v-html="
-                        appStore.formatResultHTML(
-                          appStore.convertDisplacement(
-                            withoutRoundOff(
-                              item.getUnknowns(useProjectStore().solver.loadCases[0], [DofID.Dx]),
-                              scales.displacement
-                            )
-                          )
-                        )
-                      "
-                    />
-                    <div v-else class="inline-edit fw pl-1" v-html="appStore.formatResultHTML(0)"></div>
-                    <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Displacement)"></div>
-                  </div>
-                  <div class="inline-edit-group mr-2">
-                    <label class="input-before"
-                      >D<sub>{{ appStore.axes.v }}</sub></label
-                    >
-                    <div
-                      v-if="
-                        projStore.solver.loadCases[0].solved &&
-                        projStore.beams.some((element) => element.nodes.includes(item.label))
-                      "
-                      class="inline-edit fw pl-1"
-                      v-html="
-                        appStore.formatResultHTML(
-                          appStore.vertical(
+                <template #item.coords="{ item }">
+                  <div class="d-flex text-right" style="font-variant-numeric: tabular-nums">
+                    <div class="inline-edit-group mr-2">
+                      <label class="input-before">D<sub>x</sub></label>
+                      <div
+                        v-if="
+                          projStore.solver.loadCases[0].solved &&
+                          projStore.beams.some((element) => element.nodes.includes(item.label))
+                        "
+                        class="inline-edit fw pl-1"
+                        v-html="
+                          appStore.formatResultHTML(
                             appStore.convertDisplacement(
                               withoutRoundOff(
-                                item.getUnknowns(useProjectStore().solver.loadCases[0], [DofID.Dz]),
+                                item.getUnknowns(useProjectStore().solver.loadCases[0], [DofID.Dx]),
                                 scales.displacement
                               )
                             )
                           )
-                        )
-                      "
-                    />
-                    <div v-else class="inline-edit fw pl-1" v-html="appStore.formatResultHTML(0)"></div>
-                    <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Displacement)"></div>
-                  </div>
-                  <div class="inline-edit-group mr-2">
-                    <label class="input-before"
-                      >R<sub>{{ appStore.axes.r }}</sub></label
-                    >
-                    <div
-                      v-if="
-                        projStore.solver.loadCases[0].solved &&
-                        projStore.beams.some((element) => element.nodes.includes(item.label))
-                      "
-                      class="inline-edit fw pl-1"
-                      v-html="
-                        appStore.formatResultHTML(
-                          withoutRoundOff(
-                            item.getUnknowns(useProjectStore().solver.loadCases[0], [DofID.Ry]),
-                            scales.rotation
+                        "
+                      />
+                      <div v-else class="inline-edit fw pl-1" v-html="appStore.formatResultHTML(0)"></div>
+                      <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Displacement)"></div>
+                    </div>
+                    <div class="inline-edit-group mr-2">
+                      <label class="input-before"
+                        >D<sub>{{ appStore.axes.v }}</sub></label
+                      >
+                      <div
+                        v-if="
+                          projStore.solver.loadCases[0].solved &&
+                          projStore.beams.some((element) => element.nodes.includes(item.label))
+                        "
+                        class="inline-edit fw pl-1"
+                        v-html="
+                          appStore.formatResultHTML(
+                            appStore.vertical(
+                              appStore.convertDisplacement(
+                                withoutRoundOff(
+                                  item.getUnknowns(useProjectStore().solver.loadCases[0], [DofID.Dz]),
+                                  scales.displacement
+                                )
+                              )
+                            )
                           )
-                        )
-                      "
-                    />
-                    <div v-else class="inline-edit fw pl-1" v-html="appStore.formatResultHTML(0)"></div>
-                    <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Angle)"></div>
+                        "
+                      />
+                      <div v-else class="inline-edit fw pl-1" v-html="appStore.formatResultHTML(0)"></div>
+                      <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Displacement)"></div>
+                    </div>
+                    <div class="inline-edit-group mr-2">
+                      <label class="input-before"
+                        >R<sub>{{ appStore.axes.r }}</sub></label
+                      >
+                      <div
+                        v-if="
+                          projStore.solver.loadCases[0].solved &&
+                          projStore.beams.some((element) => element.nodes.includes(item.label))
+                        "
+                        class="inline-edit fw pl-1"
+                        v-html="
+                          appStore.formatResultHTML(
+                            withoutRoundOff(
+                              item.getUnknowns(useProjectStore().solver.loadCases[0], [DofID.Ry]),
+                              scales.rotation
+                            )
+                          )
+                        "
+                      />
+                      <div v-else class="inline-edit fw pl-1" v-html="appStore.formatResultHTML(0)"></div>
+                      <div class="input-after" v-html="formatMeasureAsHTML(appStore.units.Angle)"></div>
+                    </div>
                   </div>
-                </div>
-              </template>
-            </v-data-table-virtual>
-          </v-window-item>
-          <v-window-item value="elements" :transition="false" :reverse-transition="false">
-            <v-data-table-virtual
-              v-if="appStore.bottomBarTab === 'tab-results'"
-              :key="settledHeight"
-              item-height="36"
-              :headers="headers.results2"
-              :items="useProjectStore().solver.loadCases[0].solved ? elements : []"
-              density="compact"
-              :height="props.height - 36 - 30"
-              fixed-header
-              mobile-breakpoint="0"
-              item-key="label"
-              sort-asc-icon="mdi-menu-up"
-              sort-desc-icon="mdi-menu-down"
-            >
-              <template #headers="{ columns, isSorted, getSortIcon, toggleSort }">
-                <tr>
-                  <template v-for="column in columns" :key="column.key">
-                    <th
-                      :class="{ 'v-data-table__th--sorted': isSorted(column) }"
-                      class="v-data-table__td v-data-table-column--align-start v-data-table__th v-data-table__th--sortable"
-                    >
-                      <div class="v-data-table-header__content">
-                        <div class="cursor-pointer" @click="() => toggleSort(column)">
-                          {{ capitalize($t(column.title)) }}
-                          <span
-                            v-if="column.units"
-                            class="font-weight-regular"
-                            v-html="`[${formatMeasureAsHTML(appStore.units[column.units])}]`"
-                          ></span>
+                </template>
+              </v-data-table-virtual>
+            </v-window-item>
+            <v-window-item value="elements" :transition="false" :reverse-transition="false">
+              <v-data-table-virtual
+                v-if="appStore.bottomBarTab === 'tab-results'"
+                :key="settledHeight"
+                item-height="36"
+                :headers="headers.results2"
+                :items="useProjectStore().solver.loadCases[0].solved ? elements : []"
+                density="compact"
+                :height="props.height - 36 - 30"
+                fixed-header
+                mobile-breakpoint="0"
+                item-key="label"
+                sort-asc-icon="mdi-menu-up"
+                sort-desc-icon="mdi-menu-down"
+              >
+                <template #headers="{ columns, isSorted, getSortIcon, toggleSort }">
+                  <tr>
+                    <template v-for="column in columns" :key="column.key">
+                      <th
+                        :class="{ 'v-data-table__th--sorted': isSorted(column) }"
+                        class="v-data-table__td v-data-table-column--align-start v-data-table__th v-data-table__th--sortable"
+                      >
+                        <div class="v-data-table-header__content">
+                          <div class="cursor-pointer" @click="() => toggleSort(column)">
+                            {{ capitalize($t(column.title)) }}
+                            <span
+                              v-if="column.units"
+                              class="font-weight-regular"
+                              v-html="`[${formatMeasureAsHTML(appStore.units[column.units])}]`"
+                            ></span>
+                          </div>
+                          <HelpTip v-if="column.help" :topic="column.help" location="top" />
+                          <v-icon
+                            v-if="column.sortable"
+                            :icon="getSortIcon(column)"
+                            class="v-data-table-header__sort-icon"
+                          ></v-icon>
+                          <v-icon v-if="column.removable" icon="$close" @click="() => remove(column.key)"></v-icon>
                         </div>
-                        <HelpTip v-if="column.help" :topic="column.help" location="top" />
-                        <v-icon
-                          v-if="column.sortable"
-                          :icon="getSortIcon(column)"
-                          class="v-data-table-header__sort-icon"
-                        ></v-icon>
-                        <v-icon v-if="column.removable" icon="$close" @click="() => remove(column.key)"></v-icon>
-                      </div>
-                    </th>
-                  </template>
-                </tr>
-              </template>
-              <template #item.end_forces="{ item }">
-                <div class="d-flex" style="font-variant-numeric: tabular-nums">
-                  <div
-                    v-for="(f, i) in item.computeEndForces(useProjectStore().solver.loadCases[0])"
-                    :key="i"
-                    class="inline-edit-group mr-2"
-                  >
-                    <label class="input-before">
-                      {{ nameBeamForce(i) }}<sub>{{ i < 3 ? '12' : '21' }}</sub>
-                    </label>
+                      </th>
+                    </template>
+                  </tr>
+                </template>
+                <template #item.end_forces="{ item }">
+                  <div class="d-flex" style="font-variant-numeric: tabular-nums">
                     <div
-                      v-if="projStore.solver.loadCases[0].solved"
-                      class="inline-edit fw pl-1"
-                      v-html="
-                        appStore.formatResultHTML(
-                          nameBeamForce(i) === 'M'
-                            ? appStore.convertMoment(withoutRoundOff(f.value, scales.moment))
-                            : i % 3 === 1
-                              ? appStore.vertical(appStore.convertForce(withoutRoundOff(f.value, scales.force)))
-                              : appStore.convertForce(withoutRoundOff(f.value, scales.force))
-                        )
-                      "
-                    />
-                    <div v-else class="inline-edit fw pl-1">-</div>
-                    <div
-                      v-if="nameBeamForce(i) !== 'M'"
-                      class="input-after"
-                      v-html="formatMeasureAsHTML(appStore.units.Force)"
-                    ></div>
-                    <div v-else class="input-after" v-html="formatMeasureAsHTML(appStore.units.Moment)"></div>
+                      v-for="(f, i) in item.computeEndForces(useProjectStore().solver.loadCases[0])"
+                      :key="i"
+                      class="inline-edit-group mr-2"
+                    >
+                      <label class="input-before">
+                        {{ nameBeamForce(i) }}<sub>{{ i < 3 ? '12' : '21' }}</sub>
+                      </label>
+                      <div
+                        v-if="projStore.solver.loadCases[0].solved"
+                        class="inline-edit fw pl-1"
+                        v-html="
+                          appStore.formatResultHTML(
+                            nameBeamForce(i) === 'M'
+                              ? appStore.convertMoment(withoutRoundOff(f.value, scales.moment))
+                              : i % 3 === 1
+                                ? appStore.vertical(appStore.convertForce(withoutRoundOff(f.value, scales.force)))
+                                : appStore.convertForce(withoutRoundOff(f.value, scales.force))
+                          )
+                        "
+                      />
+                      <div v-else class="inline-edit fw pl-1">-</div>
+                      <div
+                        v-if="nameBeamForce(i) !== 'M'"
+                        class="input-after"
+                        v-html="formatMeasureAsHTML(appStore.units.Force)"
+                      ></div>
+                      <div v-else class="input-after" v-html="formatMeasureAsHTML(appStore.units.Moment)"></div>
+                    </div>
                   </div>
-                </div>
-              </template>
-            </v-data-table-virtual>
-          </v-window-item>
-        </v-window>
+                </template>
+              </v-data-table-virtual>
+            </v-window-item>
+          </v-window>
+        </template>
+        <ModesTable v-else :height="props.height - 36" />
       </v-window-item>
     </v-window>
     <v-snackbar
@@ -1596,7 +1632,6 @@ import {
   formatScientificNumber,
   nodeLcsAngle,
   setUnsolved,
-  solve,
   swapNodes,
   changeElementNode,
   changeElementProperty,
@@ -1642,6 +1677,10 @@ import '@/types/crossSection';
 import EditNode from './dialogs/EditNode.vue';
 
 import { useLayoutStore } from '@/store/layout';
+import { useViewerStore } from '@/store/viewer';
+import MassesTable from './modal/MassesTable.vue';
+import MassDialog from './dialogs/MassDialog.vue';
+import ModesTable from './modal/ModesTable.vue';
 import StiffnessMatrix from '@/components/StiffnessMatrix.vue';
 import { float2String } from '../utils/index';
 import { inPlaneValues } from '@/utils/dofValues';
@@ -1650,6 +1689,7 @@ import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 
 const appStore = useAppStore();
+const viewerStore = useViewerStore();
 
 /**
  * A tab opens the bar on itself; the open tab, pressed again, closes the bar - as a panel's tabs do
@@ -1951,6 +1991,23 @@ const shownDisplacement = (value: number) => formatDisplacementLabel(value, appS
 /** Between a chip's values: a semicolon where the comma is the decimal mark, so "5,00, 12,35" can't happen. */
 const chipSeparator = () => (appStore.numberFormatter.format(1.5).includes(',') ? '; ' : ', ');
 
+/** A node's masses as the Nodes table writes them, m with its unit */
+const nodeMassChips = (item: Node): { index: number; text: string }[] =>
+  useProjectStore()
+    .solver.loadCases[0].nodalMassList.map((m, index) => ({ m, index }))
+    .filter(({ m }) => m.target === item.label)
+    .map(({ m, index }) => ({ index, text: `m = ${shown(appStore.convertMass(m.mass))} ${appStore.units.Mass}` }));
+
+/** An element's masses per length, μ with its unit */
+const elementMassChips = (item: { label: string }): { index: number; text: string }[] =>
+  useProjectStore()
+    .solver.loadCases[0].elementMassList.map((m, index) => ({ m, index }))
+    .filter(({ m }) => m.target === item.label)
+    .map(({ m, index }) => ({
+      index,
+      text: `μ = ${shown(appStore.convertMassDistance(m.mass))} ${appStore.units.MassDistance}`,
+    }));
+
 const nodeLoadChips = (item: Node): NodeLoadChip[] => {
   const loadCase = useProjectStore().solver.loadCases[0];
   const chips: NodeLoadChip[] = [];
@@ -2068,10 +2125,13 @@ const tabs = reactive([
     id: 'loads',
     title: 'tabs.loads',
     icon: 'mdi-arrow-down-thin',
-    count: () =>
-      projStore.solver.loadCases[0].nodalLoadList.length +
-      projStore.solver.loadCases[0].elementLoadList.length +
-      projStore.solver.loadCases[0].prescribedBC.length,
+    // The loads on show: the masses in the modal analysis
+    count: () => {
+      const lc = projStore.solver.loadCases[0];
+      return viewerStore.analysis === 'modal'
+        ? lc.nodalMassList.length + lc.elementMassList.length
+        : lc.nodalLoadList.length + lc.elementLoadList.length + lc.prescribedBC.length;
+    },
   },
   { id: 'mats', title: 'tabs.materials', icon: 'mdi-texture-box', count: () => projStore.solver.domain.materials.size },
   {

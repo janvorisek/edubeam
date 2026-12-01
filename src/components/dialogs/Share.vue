@@ -124,6 +124,9 @@ const val = computed(() => {
   const param = (appStore.shortShareLinks && toShareParam(model)) || model;
   modelURL.searchParams.set('model', param);
   if (appStore.shareLayers) modelURL.searchParams.set('show', encodeLayers(viewerStore));
+  // A modal problem opens in the modal analysis; without the parameter a link is a static one
+  if (viewerStore.analysis === 'modal') modelURL.searchParams.set('analysis', 'modal');
+  else modelURL.searchParams.delete('analysis');
 
   return modelURL.toString();
 });

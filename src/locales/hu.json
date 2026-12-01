@@ -79,7 +79,8 @@
     "hingeEnd": "Csukló a végpontban",
     "hinge": "Csukló",
     "from": "Kezdőpont",
-    "to": "Végpont"
+    "to": "Végpont",
+    "splitInHalf": "Felezés"
   },
   "loads": {
     "addNodalLoad": "Csomóponti teher hozzáadása",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "Globális tengelyek",
     "nodeAxes": "Csomóponti tengelyek",
-    "alongSupportAxes": "A támasz saját tengelyei szerint."
+    "alongSupportAxes": "A támasz saját tengelyei szerint.",
+    "nodalMass": "Csomóponti tömeg",
+    "elementMass": "Rúdtömeg",
+    "addNodalMass": "Csomóponti tömeg hozzáadása",
+    "addElementMass": "Rúdtömeg hozzáadása",
+    "mass": "Tömeg"
   },
   "tabs": {
     "nodes": "Csomópontok",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "Ez a keresztmetszet nem szimmetrikus a keret síkjára. A síkbeli számítás csak akkor pontos, ha a rúd teljes hosszán meg van támasztva oldalirányú elmozdulás (a képernyőből kifelé) és elcsavarodás ellen, például födémlemezzel vagy sűrűn elhelyezett merevítéssel; a csomóponti támaszok önmagukban nem elegendők. A szabad rúd ráadásul el is csavarodik, mert a terhek nem a nyírási középpontjában hatnak, és ezt az elcsavarodást az elmozdulások nem tartalmazzák.",
       "outOfPlaneRestrained": "Teljes hosszán oldalirányban és elcsavarodás ellen megtámasztva: {inertia}",
       "outOfPlaneFree": "Oldalirányban szabadon elmozdulhat (az elcsavarodás továbbra sincs benne): {inertia}"
+    },
+    "mass": {
+      "edit": "Tömeg szerkesztése"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "Méretvonal",
     "nodal-load": "Csomóponti teher",
     "element-load": "Rúdteher",
-    "prescribedbc-load": "Előírt elmozdulás"
+    "prescribedbc-load": "Előírt elmozdulás",
+    "nodal-mass": "Csomóponti tömeg",
+    "element-mass": "Rúdtömeg"
   },
   "validators": {
     "enterValue": "Adj meg egy értéket",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "Hőmérsékleti teher",
         "blurb": "8 m-es kéttámaszú tartó egyenletes és egyenlőtlen hőmérsékleti teherrel."
+      },
+      "massOnCantilever": {
+        "title": "Tömeg a konzolon",
+        "blurb": "500 kg tömeg egy könnyű, 3 m-es konzol végén: egy keresztirányú rezgésalak, kézzel ellenőrizhető, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "Kétszintes keret",
+        "blurb": "Merev, 4 t-s födémek hajlékony oszlopokon: az 1. rezgésalakban a szintek együtt, a 2.-ban egymással szemben lengenek."
+      },
+      "beamOwnMass": {
+        "title": "Gerenda saját tömeggel",
+        "blurb": "6 m-es kéttámaszú gerenda 50 kg/m tömeggel: rezgésalakjai fél szinuszhullámok, (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "Az EduBeam magyarul is elérhető.",
     "switch": "Váltás magyarra",
     "dismiss": "Nem, köszönöm"
+  },
+  "analysis": {
+    "title": "Számítás",
+    "static": "Lineáris statika",
+    "modal": "Modális",
+    "mode": "Rezgésalak",
+    "modeOf": "{n}. rezgésalak / {count}",
+    "previousMode": "Előző rezgésalak",
+    "nextMode": "Következő rezgésalak",
+    "play": "Lejátszás",
+    "pause": "Szünet",
+    "noMass": "Tegyél tömeget egy csomópontra vagy egy rúd mentén, hogy lásd, hogyan rezeg a szerkezet.",
+    "modeShape": "Rezgésalak",
+    "masses": "Tömegek",
+    "noModes": "A tömegek csak ott vannak, ahol semmi sem mozdulhat: tegyél tömeget oda, ahol a szerkezet rezeghet.",
+    "shapeNote": "A(z) {n}. rezgésalak a csomópontokban, úgy skálázva, hogy a legnagyobb elmozdulás 1 legyen; az elfordulások ugyanilyen arányban.",
+    "modes": "Rezgésalakok"
   }
 }

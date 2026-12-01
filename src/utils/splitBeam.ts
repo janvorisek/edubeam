@@ -33,7 +33,8 @@ export const splitRatioAlongBeam = (
  * - a uniform load and a temperature load act on the whole length, so both parts get one;
  * - a trapezoidal load is cut at the split, both parts sharing the intensity at that point;
  * - a concentrated load goes to the part its position falls on, measured from that part's start. One
- *   exactly at the split stays at the end of the first part.
+ *   exactly at the split stays at the end of the first part;
+ * - a mass along the beam, like a uniform load, goes on both parts.
  *
  * Mutates the solver; the caller wraps it in `executeModelMutationWithUndo`.
  */
@@ -89,7 +90,29 @@ export const splitBeamAtNode = (solver: LinearStaticSolver, beam: Beam2D, nodeLa
         load.target = first;
       }
     }
+
+    // A mass per length acts on the whole length, as a uniform load does: both parts carry it.
+    for (const mass of loadCase.elementMassList.filter((m) => m.target === beam.label)) {
+      mass.target = first;
+      loadCase.createBeamMass(second, mass.mass);
+    }
   }
 
   domain.elements.delete(beam.label);
+};
+
+/**
+ * Splits `beam` in half: a new node at its middle, numbered as a new node is, and the two halves
+ * meeting there with every load and mass shared out as `splitBeamAtNode` shares them. Returns the
+ * new node's label. Mutates the solver; the caller wraps it in `executeModelMutationWithUndo`.
+ */
+export const splitBeamInHalf = (solver: LinearStaticSolver, beam: Beam2D): string => {
+  const domain = solver.domain;
+  const [a, b] = beam.nodes.map((label) => domain.getNode(label).coords);
+  let id = domain.nodes.size + 1;
+  while (domain.nodes.has(String(id))) id++;
+  const label = String(id);
+  domain.createNode(label, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], []);
+  splitBeamAtNode(solver, beam, label);
+  return label;
 };

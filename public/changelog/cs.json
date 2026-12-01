@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "version": "1.4.1",
+      "title": "Vlastní tvary kmitání",
+      "date": "1. prosince 2026",
+      "highlights": [
+        "Nová modální analýza: vlastní frekvence a vlastní tvary kmitání konstrukce.",
+        "Hmoty umístíte do uzlů a na prvky stejně jako zatížení.",
+        "Vlastní tvary můžete procházet a sledovat, jak kmitají.",
+        "Také: tři příklady kmitání, vlastní tvary v protokolu, rozdělení prvku na poloviny a odkazy, které se otevřou v modální analýze."
+      ],
+      "media": [
+        {
+          "src": "/changelog/media/modal-analysis.gif",
+          "alt": "Rám v modální analýze s hmotami v rozích a na příčli: první vlastní tvar rám vychyluje do strany, druhý ohýbá příčel a lišta pod ním ukazuje frekvenci a periodu každého tvaru",
+          "caption": "Modální analýza"
+        }
+      ],
+      "tag": "Nejnovější"
+    },
+    {
       "version": "1.4.0",
       "title": "Nové vykreslování, nástroje a protokol",
       "date": "21. listopadu 2026",
@@ -50,8 +69,7 @@
           "alt": "EduBeam v tmavém režimu: rám s ohybovým momentem, deformovaným tvarem a reakcemi na tmavém plátně",
           "caption": "Tmavý režim"
         }
-      ],
-      "tag": "Nejnovější"
+      ]
     },
     {
       "version": "1.3.4",

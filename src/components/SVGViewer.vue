@@ -32,6 +32,8 @@ import PlotPicture from './PlotPicture.vue';
 import PlotPastePreview from './PlotPastePreview.vue';
 import type { PlotHit, PlotHits } from './plotHit';
 import SVGSolveIssues from './svg/SolveIssues.vue';
+import SVGModeShape from './svg/ModeShape.vue';
+import ModeBar from './ModeBar.vue';
 import SVGElement from './svg/Element.vue';
 import SVGElementTemperatureLoad from './svg/ElementTemperatureLoad.vue';
 import SVGDimensioning from './svg/Dimensioning.vue';
@@ -93,6 +95,8 @@ import {
   Beam2D,
   BeamElementLoad,
   NodalLoad,
+  NodalMass,
+  type BeamMass,
   PrescribedDisplacement,
   BeamElementTrapezoidalEdgeLoad,
   BeamElementUniformEdgeLoad,
@@ -101,12 +105,15 @@ import {
 import { useMagicKeys } from '@vueuse/core';
 
 import { useI18n } from 'vue-i18n';
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 import ContextMenuElement from './ContextMenuElement.vue';
 import ContextMenuNode from './ContextMenuNode.vue';
 import ContextMenuElementLoad from './ContextMenuElementLoad.vue';
 import ContextMenuNodalLoad from './ContextMenuNodalLoad.vue';
+import ContextMenuMass from './ContextMenuMass.vue';
+import MassDialog from './dialogs/MassDialog.vue';
+import SVGMass from './svg/Mass.vue';
 import ContextMenuDimension from './ContextMenuDimension.vue';
 
 import { MouseMode } from '@/mouse';
@@ -244,6 +251,8 @@ const plotSelected = computed((): string[] => [
   ...projectStore.selection2.nodalLoads.map((i) => `nodalLoad:${i}`),
   ...projectStore.selection2.elementLoads.map((i) => `elementLoad:${i}`),
   ...projectStore.selection2.prescribedBC.map((i) => `prescribed:${i}`),
+  ...projectStore.selection2.nodalMasses.map((i) => `nodalMass:${i}`),
+  ...projectStore.selection2.elementMasses.map((i) => `elementMass:${i}`),
 ]);
 
 /**
@@ -505,6 +514,8 @@ const holdFreeMotion = ref(false);
 const modelHasLoads = computed(() => {
   const loadCase = projectStore.solver.loadCases[0];
 
+  // In the modal analysis its loads are its masses
+  if (viewerStore.analysis === 'modal') return loadCase.nodalMassList.length + loadCase.elementMassList.length > 0;
   return loadCase.nodalLoadList.length + loadCase.elementLoadList.length + loadCase.prescribedBC.length > 0;
 });
 
@@ -518,6 +529,50 @@ const centerContent = () => {
   panZoom.value.centerContent();
 
   if (grid.value) grid.value.refreshGrid(true);
+};
+
+/** The analyses the viewer shows, as structural software names them. */
+const analysisItems = computed(() => [
+  { title: t('analysis.static'), value: 'static' as const },
+  { title: t('analysis.modal'), value: 'modal' as const },
+]);
+
+/**
+ * How the analysis picker fits the top of the drawing: its name where it fits beside undo and redo
+ * (wide screens, and phones where the language's word is short enough), else an icon and the caret,
+ * and on the narrowest phones the icon alone. Measured, since the name's length is the language's.
+ */
+const pickerFit = ref<'name' | 'icon' | 'bare'>('name');
+const fitPicker = async () => {
+  // The name's real width: shown for a moment before the frame is painted, then measured
+  pickerFit.value = 'name';
+  await nextTick();
+  const controls = document.querySelector<HTMLElement>('#viewerControls');
+  const area = controls?.offsetParent?.getBoundingClientRect();
+  if (!controls || !area) return;
+  const undo = document.querySelector('#undoRedo')?.getBoundingClientRect();
+  const gap = controls.getBoundingClientRect().left - (undo ? undo.right : area.left);
+  const picker = controls.querySelector<HTMLElement>('#analysisSelect')?.getBoundingClientRect().width ?? 0;
+  // Enough room for the name; else for the icon and caret (64 px wide); else the icon alone (40)
+  const GAP = 8;
+  pickerFit.value = gap >= GAP ? 'name' : gap + picker - 64 >= GAP ? 'icon' : 'bare';
+};
+onMounted(() => {
+  window.addEventListener('resize', fitPicker);
+  void nextTick(fitPicker);
+});
+onUnmounted(() => window.removeEventListener('resize', fitPicker));
+watch([() => viewerStore.analysis, () => locale.value], () => void nextTick(fitPicker));
+
+const setAnalysis = (analysis: 'static' | 'modal') => {
+  viewerStore.analysis = analysis;
+  // The modes are what the modal analysis is for: switched to, it shows one, whatever was off before
+  if (analysis === 'modal') viewerStore.showModeShape = true;
+  // What was selected may be a load the other analysis does not show: Delete must not take it unseen
+  projectStore.clearSelection();
+  projectStore.clearSelection2();
+  projectStore.modeIndex = 0;
+  projectStore.solve();
 };
 
 const fitContent = async () => {
@@ -550,7 +605,22 @@ const plotMemberLabelHits = plotLabelHits((e) => e.startsWith('member:'));
  * A load's hit stroke, px: wide along its arrows, to be easy to point at; none round an area, which
  * is hit inside and would otherwise reach into the band stacked on it. Fingers get more of both.
  */
-const hitStroke = (h: PlotHit) => (h.area ? (coarsePointer ? 16 : 0) : coarsePointer ? 32 : h.width);
+/**
+ * An element mass's dots run just above its member: a narrow band there, so a finger on the member
+ * still finds the member, not the mass along it
+ */
+const hitStroke = (h: PlotHit) =>
+  h.area
+    ? coarsePointer
+      ? 16
+      : 0
+    : h.entity.startsWith('elementMass:')
+      ? coarsePointer
+        ? 12
+        : 8
+      : coarsePointer
+        ? 32
+        : h.width;
 /** Fingers are blunter than cursors: wider hit strokes, as the editor's own */
 const coarsePointer = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const plotRendererReady = computed(() => viewerStore.renderer === 'plot' && plotPictureReady.value);
@@ -640,7 +710,7 @@ const underCornerControls = (
 
 const plotFitView = (width: number, height: number, padding: Padding): ViewBox | null => {
   try {
-    const model = readEditorModel(projectStore.solver);
+    const model = readEditorModel(projectStore.solver, viewerStore.analysis);
     if (model.nodes.length === 0) return null;
     const look = editorLook.value;
     const fitIn = (pad: Padding) => {
@@ -670,7 +740,7 @@ const plotFitView = (width: number, height: number, padding: Padding): ViewBox |
 /** The plot drawing centred at the zoom it has, on the same as its fit (C, as F does) */
 const plotCenterView = (width: number, height: number, scale: number): ViewBox | null => {
   try {
-    const model = readEditorModel(projectStore.solver);
+    const model = readEditorModel(projectStore.solver, viewerStore.analysis);
     if (model.nodes.length === 0 || !(scale > 0)) return null;
     const look = editorLook.value;
     const fit = editorCentred(
@@ -867,15 +937,33 @@ watch(lKey, toolKey('load'));
 const toolSupport = ref<SupportType>('pin');
 const SUPPORT_TYPES = Object.keys(supportTypes) as SupportType[];
 /** The load tool's kinds: on a node a force or a moment, on a member also a distributed load */
-const TOOL_LOAD_KINDS = [
+const STATIC_LOAD_KINDS = [
   { id: 'force', label: 'settings.units.force' },
   { id: 'moment', label: 'loads.moment' },
   { id: 'udl', label: 'loadType.udl' },
   { id: 'trapezoidal', label: 'loadType.trapezoidal' },
   { id: 'temperature', label: 'loadType.temperature' },
 ] as const satisfies readonly { id: ToolLoadKind; label: string }[];
+/** In the modal analysis the loads are masses: on a node, or along a member */
+const MASS_LOAD_KINDS = [
+  { id: 'mass', label: 'loads.nodalMass' },
+  { id: 'memberMass', label: 'loads.elementMass' },
+] as const satisfies readonly { id: ToolLoadKind; label: string }[];
+const TOOL_LOAD_KINDS = computed((): readonly { id: ToolLoadKind; label: string }[] =>
+  viewerStore.analysis === 'modal' ? MASS_LOAD_KINDS : STATIC_LOAD_KINDS
+);
 const toolLoadKind = ref<ToolLoadKind>('force');
-const loadKindLabel = (kind: ToolLoadKind) => t(TOOL_LOAD_KINDS.find((k) => k.id === kind)!.label);
+// Each analysis' tool keeps to its own kinds: a mass is no load of the static analysis
+watch(
+  () => viewerStore.analysis,
+  () => {
+    if (!TOOL_LOAD_KINDS.value.some((k) => k.id === toolLoadKind.value))
+      toolLoadKind.value = TOOL_LOAD_KINDS.value[0].id;
+  },
+  { immediate: true }
+);
+const loadKindLabel = (kind: ToolLoadKind) =>
+  t([...STATIC_LOAD_KINDS, ...MASS_LOAD_KINDS].find((k) => k.id === kind)!.label);
 
 /*
  * A tool with kinds of its own (a support, a load) has them in a flyout, as in drawing programs: a
@@ -981,6 +1069,9 @@ const toolQ1x = useDisplayValue('ForceDistance', false, 0);
 const toolQ1z = useDisplayValue('ForceDistance', true, 0);
 const toolQ2x = useDisplayValue('ForceDistance', false, 0);
 const toolQ2z = useDisplayValue('ForceDistance', true, 10);
+// A mass of a round 100 in the units on show, on a node or per length of a member
+const toolMass = useDisplayValue('Mass', false, 100);
+const toolMassDistance = useDisplayValue('MassDistance', false, 100);
 // A warming of 10 degrees, typed as the element load dialog takes it
 const toolTc = ref('10');
 const toolTbt = ref('0');
@@ -1122,6 +1213,10 @@ const toolLoad = computed((): ToolLoad => {
     const temperature = (typed: string) => appStore.convertInverseTemperature(parseFloat2(typed));
     return { kind: 'temperature', uniform: temperature(toolTc.value), gradient: temperature(toolTbt.value) };
   }
+  if (toolLoadKind.value === 'mass')
+    return { kind: 'mass', mass: appStore.convertInverseMass(parseFloat2(toolMass.value)) };
+  if (toolLoadKind.value === 'memberMass')
+    return { kind: 'memberMass', mass: appStore.convertInverseMassDistance(parseFloat2(toolMassDistance.value)) };
   return { kind: 'moment', my: appStore.convertInverseMoment(parseFloat2(toolMy.value)) };
 });
 
@@ -1432,6 +1527,17 @@ const buildNodalLoadDetails = (el: NodalLoad): EntityDetails => {
   return { title: t('loads.nodalLoad'), body: rows.join('<br>') };
 };
 
+const buildMassDetails = (mass: NodalMass | BeamMass): EntityDetails =>
+  mass instanceof NodalMass
+    ? {
+        title: t('loads.nodalMass'),
+        body: `m = ${shownValue(appStore.convertMass(mass.mass))} ${appStore.units.Mass}`,
+      }
+    : {
+        title: t('loads.elementMass'),
+        body: `μ = ${shownValue(appStore.convertMassDistance(mass.mass))} ${appStore.units.MassDistance}`,
+      };
+
 const buildPrescribedBCDetails = (el: PrescribedDisplacement): EntityDetails => {
   const rows: string[] = [];
   // Along the support's own axes, which a turned support marks with a prime
@@ -1518,6 +1624,14 @@ const onNodalLoadHover = (e: MouseEvent, el: NodalLoad) => {
   if (appStore.mouseMode === MouseMode.MOVING || !isMousePointer(e)) return;
 
   showEntityTooltip(e, buildNodalLoadDetails(el));
+
+  if (appStore.mouseMode === MouseMode.NONE) appStore.mouseMode = MouseMode.HOVER;
+};
+
+const onMassHover = (e: MouseEvent, mass: NodalMass | BeamMass) => {
+  if (appStore.mouseMode === MouseMode.MOVING || !isMousePointer(e)) return;
+
+  showEntityTooltip(e, buildMassDetails(mass));
 
   if (appStore.mouseMode === MouseMode.NONE) appStore.mouseMode = MouseMode.HOVER;
 };
@@ -1844,6 +1958,8 @@ const onPlotLoadHover = (e: MouseEvent) => {
   if (hit.kind === 'elementLoad' && lc.elementLoadList[hit.index]) onElementLoadHover(e, lc.elementLoadList[hit.index]);
   else if (hit.kind === 'nodalLoad' && lc.nodalLoadList[hit.index]) onNodalLoadHover(e, lc.nodalLoadList[hit.index]);
   else if (hit.kind === 'prescribed' && lc.prescribedBC[hit.index]) onPrescribedBCHover(e, lc.prescribedBC[hit.index]);
+  else if (hit.kind === 'nodalMass' && lc.nodalMassList[hit.index]) onMassHover(e, lc.nodalMassList[hit.index]);
+  else if (hit.kind === 'elementMass' && lc.elementMassList[hit.index]) onMassHover(e, lc.elementMassList[hit.index]);
 };
 const plotMember = (id: string) => projectStore.beams.find((beam) => String(beam.label) === id);
 const plotNode = (id: string) => projectStore.solver.domain.nodes.get(id);
@@ -1907,6 +2023,8 @@ const onPlotLoadClick = (e: PointerEvent) => {
   if (hit.kind === 'elementLoad') onElementLoadClick(e, hit.index);
   else if (hit.kind === 'nodalLoad') onNodalLoadClick(e, hit.index);
   else if (hit.kind === 'prescribed') onPrescribedBCClick(e, hit.index);
+  else if (hit.kind === 'nodalMass') onMassClick(e, 'node', hit.index);
+  else if (hit.kind === 'elementMass') onMassClick(e, 'element', hit.index);
 };
 const onPlotLoadDblClick = (e: MouseEvent) => {
   const hit = plotLoadAt(e);
@@ -1914,6 +2032,8 @@ const onPlotLoadDblClick = (e: MouseEvent) => {
   if (hit.kind === 'elementLoad') openModal(EditElementLoadDialog, { index: hit.index });
   else if (hit.kind === 'nodalLoad') openModal(EditNodalLoadDialog, { index: hit.index });
   else if (hit.kind === 'prescribed') openModal(EditNodalLoadDialog, { index: hit.index, type: 'displacement' });
+  else if (hit.kind === 'nodalMass') openModal(MassDialog, { kind: 'node', index: hit.index });
+  else if (hit.kind === 'elementMass') openModal(MassDialog, { kind: 'element', index: hit.index });
   projectStore.clearSelection();
 };
 
@@ -1964,6 +2084,43 @@ const onPrescribedBCClick = (e: MouseEvent, index: number) => {
   placeSelectionPanel(e);
 };
 
+/** Nodes a point mass is drawn on in the modal analysis: their hit targets give the ball room */
+const massNodes = computed(
+  (): ReadonlySet<string> =>
+    new Set(
+      viewerStore.analysis === 'modal'
+        ? projectStore.solver.loadCases[0].nodalMassList.map((m) => String(m.target))
+        : []
+    )
+);
+
+/** Selects a mass of the modal analysis, on a node or along a member, and opens its menu */
+const onMassClick = (e: MouseEvent, kind: 'node' | 'element', index: number) => {
+  if (hasMoved(e) || pressTaken || activeAddMode.value) return;
+
+  appStore.bottomBarTab = 'tab-loads';
+
+  projectStore.selection.type = kind === 'node' ? 'nodal-mass' : 'element-mass';
+  projectStore.selection.label = index;
+
+  projectStore.clearSelection2();
+  if (kind === 'node') projectStore.selection2.nodalMasses = [index];
+  else projectStore.selection2.elementMasses = [index];
+
+  placeSelectionPanel(e);
+};
+
+const openMassEditor = (kind: 'node' | 'element', index: number) => {
+  openModal(MassDialog, { kind, index });
+  projectStore.clearSelection();
+};
+
+/** A mass as the drawing writes it: its value with its unit, which a mass always keeps */
+const massText = (mass: NodalMass | BeamMass) =>
+  mass instanceof NodalMass
+    ? `${appStore.numberFormatter.format(appStore.convertMass(mass.mass))} ${appStore.units.Mass}`
+    : `${appStore.numberFormatter.format(appStore.convertMassDistance(mass.mass))} ${appStore.units.MassDistance}`;
+
 /**
  * What the panel says about the current selection, worded as the hover tooltip words it, so a tap
  * reaches everything a mouse reads by hovering. The panel header already names a node and an
@@ -2000,6 +2157,11 @@ const resolveSelectionDetails = (): { subtitle: string | null; body: string } | 
   if (type === 'prescribedbc-load') {
     const bc = loadCase.prescribedBC[Number(label)];
     return bc ? withKind(buildPrescribedBCDetails(bc)) : null;
+  }
+
+  if (type === 'nodal-mass' || type === 'element-mass') {
+    const mass = (type === 'nodal-mass' ? loadCase.nodalMassList : loadCase.elementMassList)[Number(label)];
+    return mass ? withKind(buildMassDetails(mass)) : null;
   }
 
   return null;
@@ -3039,6 +3201,10 @@ const onMouseUp = (e: PointerEvent) => {
     const selectedElementLoads = [];
     const selectedPrescribedBC = [];
     const selectedDimensions = [];
+    // The masses on what the box takes, as its loads are
+    const selectedNodalMasses: number[] = [];
+    const selectedElementMasses: number[] = [];
+    const massLoadCase = useProjectStore().solver.loadCases[0];
 
     const current = clientToSvgCoords({ x: e.clientX, y: e.clientY }, svg.value!);
     const prev = clientToSvgCoords({ x: appStore.mouse.sx, y: appStore.mouse.sy }, svg.value!);
@@ -3060,6 +3226,8 @@ const onMouseUp = (e: PointerEvent) => {
             selectedNodalLoads.push(i);
           }
         }
+
+        massLoadCase.nodalMassList.forEach((m, i) => m.target === label && selectedNodalMasses.push(i));
 
         // Also select corresponding prescribed BC
         for (let i = 0; i < useProjectStore().solver.loadCases[0].prescribedBC.length; i++) {
@@ -3096,6 +3264,8 @@ const onMouseUp = (e: PointerEvent) => {
       ) {
         selectedElements.push(label);
 
+        massLoadCase.elementMassList.forEach((m, i) => m.target === label && selectedElementMasses.push(i));
+
         // Select corresponding element loads
         for (let i = 0; i < useProjectStore().solver.loadCases[0].elementLoadList.length; i++) {
           const el = useProjectStore().solver.loadCases[0].elementLoadList[i];
@@ -3118,6 +3288,8 @@ const onMouseUp = (e: PointerEvent) => {
       selectedNodalLoads.length +
       selectedElementLoads.length +
       selectedPrescribedBC.length +
+      selectedNodalMasses.length +
+      selectedElementMasses.length +
       selectedDimensions.length;
     const wasMouse = e.pointerType === 'mouse';
 
@@ -3127,6 +3299,8 @@ const onMouseUp = (e: PointerEvent) => {
     projectStore.selection2.nodalLoads = selectedNodalLoads;
     projectStore.selection2.elementLoads = selectedElementLoads;
     projectStore.selection2.prescribedBC = selectedPrescribedBC;
+    projectStore.selection2.nodalMasses = selectedNodalMasses;
+    projectStore.selection2.elementMasses = selectedElementMasses;
     projectStore.selection2.dimensions = selectedDimensions;
 
     /*
@@ -3482,6 +3656,42 @@ defineExpose({ centerContent, fitContent });
       class="text-on-surface d-flex"
       style="position: absolute; z-index: 100; top: 24px; right: 24px"
     >
+      <!-- A button the size of the ones beside it, opening the analyses as a menu -->
+      <v-menu location="bottom end">
+        <template #activator="{ props: menuProps }">
+          <v-btn
+            id="analysisSelect"
+            v-bind="menuProps"
+            height="32"
+            density="comfortable"
+            rounded="lg"
+            class="analysis-btn mr-1 text-none px-3"
+            :class="pickerFit"
+            :aria-label="$t('analysis.title')"
+            append-icon="mdi-menu-down"
+            :title="analysisItems.find((a) => a.value === viewerStore.analysis)?.title"
+          >
+            <!-- Where the name does not fit beside undo and redo, an icon stands for it -->
+            <v-icon
+              class="analysis-icon"
+              size="20"
+              :icon="viewerStore.analysis === 'modal' ? 'mdi-sine-wave' : 'mdi-scale-balance'"
+            />
+            <span class="analysis-name">{{ analysisItems.find((a) => a.value === viewerStore.analysis)?.title }}</span>
+          </v-btn>
+        </template>
+        <v-list density="compact" class="py-1" :aria-label="$t('analysis.title')">
+          <v-list-item
+            v-for="item in analysisItems"
+            :key="item.value"
+            :active="viewerStore.analysis === item.value"
+            color="primary"
+            @click="setAnalysis(item.value)"
+          >
+            <v-list-item-title class="text-body-2">{{ item.title }}</v-list-item-title>
+          </v-list-item>
+        </v-list>
+      </v-menu>
       <v-btn
         icon="mdi:mdi-image-filter-center-focus"
         size="32"
@@ -3513,6 +3723,8 @@ defineExpose({ centerContent, fitContent });
         @click="viewerStore.settingsOpen = !viewerStore.settingsOpen"
       ></v-btn>
     </div>
+
+    <ModeBar v-if="viewerStore.analysis === 'modal'" />
 
     <div
       v-if="activeAddMode"
@@ -3605,6 +3817,28 @@ defineExpose({ centerContent, fitContent });
             @keydown="checkNumber($event)"
           />
         </template>
+        <v-text-field
+          v-if="toolLoadKind === 'mass'"
+          v-model="toolMass"
+          prefix="m"
+          :suffix="appStore.units.Mass"
+          density="compact"
+          variant="plain"
+          hide-details
+          class="flex-grow-0 tool-value"
+          @keydown="checkNumber($event)"
+        />
+        <v-text-field
+          v-if="toolLoadKind === 'memberMass'"
+          v-model="toolMassDistance"
+          prefix="μ"
+          :suffix="appStore.units.MassDistance"
+          density="compact"
+          variant="plain"
+          hide-details
+          class="flex-grow-0 tool-value"
+          @keydown="checkNumber($event)"
+        />
         <v-text-field
           v-if="toolLoadKind === 'moment'"
           v-model="toolMy"
@@ -3705,7 +3939,7 @@ defineExpose({ centerContent, fitContent });
         <!-- As the element load dialog: on a member, in its own axes unless unticked; a linearly
              varying load always is -->
         <v-checkbox-btn
-          v-if="toolLoadKind !== 'moment' && toolLoadKind !== 'temperature'"
+          v-if="!['moment', 'temperature', 'mass', 'memberMass'].includes(toolLoadKind)"
           :model-value="toolLoadKind === 'trapezoidal' ? true : toolLcs"
           :disabled="toolLoadKind === 'trapezoidal'"
           :title="$t('common.lcs')"
@@ -4072,7 +4306,7 @@ defineExpose({ centerContent, fitContent });
           <!-- The editor's own drawing: not mounted at all while the plot drawing is on -->
           <template v-if="!plotMode">
             <g>
-              <g v-if="!isZooming && useViewerStore().showLoads" data-fit-ignore="loads">
+              <g v-if="!isZooming && viewerStore.drawLoads" data-fit-ignore="loads">
                 <template v-for="(eload, index) in useProjectStore().solver.loadCases[0].elementLoadList">
                   <template v-if="drawableBeamLabels.has(String(eload.target))">
                     <SVGElementLoad
@@ -4166,10 +4400,10 @@ defineExpose({ centerContent, fitContent });
                 :show-results="false"
                 :element="element"
                 :scale="scale"
-                :show-deformed-shape="!isZooming && viewerStore.showDeformedShape"
-                :show-normal-force="!isZooming && viewerStore.showNormalForce"
-                :show-shear-force="!isZooming && viewerStore.showShearForce"
-                :show-bending-moment="!isZooming && viewerStore.showBendingMoment"
+                :show-deformed-shape="!isZooming && viewerStore.drawDeformedShape"
+                :show-normal-force="!isZooming && viewerStore.drawNormalForce"
+                :show-shear-force="!isZooming && viewerStore.drawShearForce"
+                :show-bending-moment="!isZooming && viewerStore.drawBendingMoment"
                 :show-label="!isZooming && viewerStore.showElementLabels"
                 :load-case="projectStore.solver.loadCases[0]"
                 :deformed-shape-multiplier="projectStore.defoScale * viewerStore.resultsScalePx_"
@@ -4194,10 +4428,10 @@ defineExpose({ centerContent, fitContent });
                 :show-results="true"
                 :element="element"
                 :scale="scale"
-                :show-deformed-shape="!isZooming && viewerStore.showDeformedShape"
-                :show-normal-force="!isZooming && viewerStore.showNormalForce"
-                :show-shear-force="!isZooming && viewerStore.showShearForce"
-                :show-bending-moment="!isZooming && viewerStore.showBendingMoment"
+                :show-deformed-shape="!isZooming && viewerStore.drawDeformedShape"
+                :show-normal-force="!isZooming && viewerStore.drawNormalForce"
+                :show-shear-force="!isZooming && viewerStore.drawShearForce"
+                :show-bending-moment="!isZooming && viewerStore.drawBendingMoment"
                 :show-label="!isZooming && viewerStore.showElementLabels"
                 :load-case="projectStore.solver.loadCases[0]"
                 :deformed-shape-multiplier="projectStore.defoScale * viewerStore.resultsScalePx_"
@@ -4234,7 +4468,35 @@ defineExpose({ centerContent, fitContent });
             prescribed displacement drawn along a beam would otherwise be swallowed by the beam's own
             handle. Nodes still come last, so they keep priority over the loads attached to them.
           -->
-            <g v-if="!isZooming && useViewerStore().showLoads" data-fit-ignore="loads">
+            <g v-if="!isZooming && viewerStore.drawMasses" data-fit-ignore="loads">
+              <SVGMass
+                v-for="(mass, index) in projectStore.solver.loadCases[0].elementMassList"
+                :key="`element-mass-${index}`"
+                :class="{ selected: projectStore.selection2.elementMasses.includes(index) }"
+                :mass="mass"
+                :scale="scale"
+                :text="massText(mass)"
+                :font-size="viewerStore.fontSize"
+                @pointerup="onMassClick($event, 'element', index)"
+                @mousemove="onMassHover($event, mass)"
+                @mouseleave="hideTooltip"
+                @dblclick="openMassEditor('element', index)"
+              />
+              <SVGMass
+                v-for="(mass, index) in projectStore.solver.loadCases[0].nodalMassList"
+                :key="`nodal-mass-${index}`"
+                :class="{ selected: projectStore.selection2.nodalMasses.includes(index) }"
+                :mass="mass"
+                :scale="scale"
+                :text="massText(mass)"
+                :font-size="viewerStore.fontSize"
+                @pointerup="onMassClick($event, 'node', index)"
+                @mousemove="onMassHover($event, mass)"
+                @mouseleave="hideTooltip"
+                @dblclick="openMassEditor('node', index)"
+              />
+            </g>
+            <g v-if="!isZooming && viewerStore.drawLoads" data-fit-ignore="loads">
               <SVGNodalLoad
                 v-for="(nload, index) in useProjectStore().solver.loadCases[0].nodalLoadList"
                 :key="`nodal-load-${index}`"
@@ -4289,13 +4551,16 @@ defineExpose({ centerContent, fitContent });
               <SVGNode
                 v-for="(node, index) in projectStore.nodes"
                 :key="`node-${index}`"
-                :class="{ selected: projectStore.selection2.nodes.includes(node.label) }"
+                :class="{
+                  selected: projectStore.selection2.nodes.includes(node.label),
+                  massive: massNodes.has(String(node.label)),
+                }"
                 :node="node"
                 :scale="scale"
                 :show-label="!isZooming && viewerStore.showNodeLabels"
                 :show-supports="viewerStore.showSupports"
-                :show-deformed-shape="!isZooming && viewerStore.showDeformedShape"
-                :show-reactions="!isZooming && viewerStore.showReactions"
+                :show-deformed-shape="!isZooming && viewerStore.drawDeformedShape"
+                :show-reactions="!isZooming && viewerStore.drawReactions"
                 :convert-force="appStore.convertForce"
                 :convert-moment="appStore.convertMoment"
                 :load-case="projectStore.solver.loadCases[0]"
@@ -4433,6 +4698,7 @@ defineExpose({ centerContent, fitContent });
                 :x2="n.x + 0.5"
                 :y2="n.y"
                 class="hit node"
+                :class="{ massive: massNodes.has(n.id) }"
                 :data-node-id="n.id"
                 :data-label="n.id"
                 @mousemove="plotNodeHover($event, n.id)"
@@ -4443,6 +4709,10 @@ defineExpose({ centerContent, fitContent });
             </g>
           </g>
           <SVGSolveIssues v-if="!isZooming" :scale="scale" :show-incomplete="modelHasLoads" :hold="holdFreeMotion" />
+          <SVGModeShape
+            v-if="!isZooming && viewerStore.analysis === 'modal' && viewerStore.showModeShape"
+            :scale="scale"
+          />
           <g>
             <SVGDimensioning
               v-for="dim in normalizedDimensions"
@@ -4585,6 +4855,7 @@ defineExpose({ centerContent, fitContent });
         <ContextMenuNodalLoad
           v-if="['nodal-load', 'prescribedbc-load'].includes(projectStore.selection.type)"
         ></ContextMenuNodalLoad>
+        <ContextMenuMass v-if="['nodal-mass', 'element-mass'].includes(projectStore.selection.type)" />
         <ContextMenuDimension v-if="projectStore.selection.type === 'dimension'"></ContextMenuDimension>
         <!-- <ContextMenuNodalLoad v-if="projectStore.selection.type === 'nodal-load'"></ContextMenuNodalLoad>
         <ContextMenuElementLoad v-if="projectStore.selection.type === 'element-load'"></ContextMenuElementLoad> -->
@@ -4595,6 +4866,15 @@ defineExpose({ centerContent, fitContent });
       <div id="viewerSettings" class="d-flex flex-sm-column pa-1 overflow-y-auto ga-2 align-end justify-end">
         <div color="panel" rounded="lg" class="d-sm-flex bg-panel elevation-1 rounded" style="width: fit-content">
           <v-checkbox
+            v-if="viewerStore.analysis === 'modal'"
+            v-model="useViewerStore().showModeShape"
+            :label="$t('analysis.modeShape')"
+            hide-details
+            density="compact"
+            class="inline-checkbox mr-2 flex-shrink-0 text-no-wrap"
+          />
+          <v-checkbox
+            v-else
             v-model="useViewerStore().showDeformedShape"
             :label="$t('sideSettings.showDeformedShape')"
             hide-details
@@ -4607,7 +4887,7 @@ defineExpose({ centerContent, fitContent });
             hide-details
             density="compact"
             class="inline-checkbox mr-2 flex-shrink-0 text-no-wrap"
-            :disabled="useProjectStore().model === 'EigenValueDynamicSolver'"
+            :disabled="viewerStore.analysis === 'modal'"
           >
             <template #label>N (x)</template>
           </v-checkbox>
@@ -4617,7 +4897,7 @@ defineExpose({ centerContent, fitContent });
             hide-details
             density="compact"
             class="inline-checkbox mr-2 flex-shrink-0 text-no-wrap"
-            :disabled="useProjectStore().model === 'EigenValueDynamicSolver'"
+            :disabled="viewerStore.analysis === 'modal'"
           >
             <template #label
               >V<sub>{{ appStore.axes.v }}</sub
@@ -4630,7 +4910,7 @@ defineExpose({ centerContent, fitContent });
             hide-details
             density="compact"
             class="inline-checkbox mr-2 flex-shrink-0 text-no-wrap"
-            :disabled="useProjectStore().model === 'EigenValueDynamicSolver'"
+            :disabled="viewerStore.analysis === 'modal'"
           >
             <template #label
               >M<sub>{{ appStore.axes.r }}</sub
@@ -4643,6 +4923,7 @@ defineExpose({ centerContent, fitContent });
             hide-details
             density="compact"
             class="inline-checkbox mr-2 flex-shrink-0 text-no-wrap"
+            :disabled="viewerStore.analysis === 'modal'"
           />
         </div>
 
@@ -4656,12 +4937,11 @@ defineExpose({ centerContent, fitContent });
           />
           <v-checkbox
             v-model.number="useViewerStore().showLoads"
-            :label="$t('sideSettings.loads')"
+            :label="viewerStore.analysis === 'modal' ? $t('analysis.masses') : $t('sideSettings.loads')"
             dense
             hide-details
             density="compact"
             class="inline-checkbox mr-2 flex-shrink-0 text-no-wrap"
-            :disabled="useProjectStore().model === 'EigenValueDynamicSolver'"
           />
 
           <v-checkbox
@@ -4925,6 +5205,11 @@ defineExpose({ centerContent, fitContent });
     }
   }
 
+  // Under a mass's ball the node keeps its own marker; the ring round it is the mass's
+  .node.massive polyline.handle {
+    stroke-width: 10px;
+  }
+
   .node {
     polyline {
       stroke: var(--eb-ink, #000);
@@ -5143,6 +5428,10 @@ defineExpose({ centerContent, fitContent });
       stroke-width: 32px;
     }
 
+    .node.massive > polyline.handle {
+      stroke-width: 16px;
+    }
+
     .element.element-1d polyline.handle {
       stroke-width: 26px;
     }
@@ -5159,6 +5448,11 @@ defineExpose({ centerContent, fitContent });
     width: 40px !important;
     height: 40px !important;
   }
+
+  /* The analysis picker grows with them, but keeps the width of its words */
+  #viewerControls .v-btn.analysis-btn {
+    width: auto !important;
+  }
 }
 </style>
 
@@ -5168,6 +5462,34 @@ defineExpose({ centerContent, fitContent });
  * is not seen.
  */
 /* Under undo and redo, on their left edge */
+/* The picker by the room there is (see pickerFit): its name, its icon, or its icon alone */
+#analysisSelect .analysis-icon {
+  display: none;
+}
+
+#analysisSelect.icon .analysis-icon,
+#analysisSelect.bare .analysis-icon {
+  display: inline-flex;
+}
+
+#analysisSelect.icon .analysis-name,
+#analysisSelect.bare .analysis-name {
+  display: none;
+}
+
+#analysisSelect.icon {
+  padding: 0 6px 0 10px !important;
+}
+
+#analysisSelect.bare {
+  min-width: 0 !important;
+  padding: 0 10px !important;
+}
+
+#analysisSelect.bare .v-btn__append {
+  display: none;
+}
+
 .tool-rail {
   position: absolute;
   top: 64px;
@@ -5284,6 +5606,13 @@ defineExpose({ centerContent, fitContent });
   }
   &.coarse .hit.node {
     stroke-width: 32px;
+  }
+  // A node under a mass's ball keeps its own marker; the ball's ring round it is the mass's
+  .hit.node.massive {
+    stroke-width: 10px;
+  }
+  &.coarse .hit.node.massive {
+    stroke-width: 16px;
   }
 }
 

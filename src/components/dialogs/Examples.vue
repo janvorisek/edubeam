@@ -41,7 +41,10 @@
                 :convert-moment="convertMoment"
                 :zoom-enabled="false"
                 :support-size="0.5"
-                :plot="tileLook"
+                :plot="example.modal ? modalTileLook : tileLook"
+                :analysis="example.analysis ?? 'static'"
+                :modal="example.modal"
+                :mode="example.modal ? 0 : undefined"
               />
             </div>
             <div class="example-copy">
@@ -71,11 +74,20 @@
 
 <script setup lang="ts">
 import { useThemeName } from '@/utils/theme';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { closeModal } from 'jenesius-vue-modal';
 import SVGElementViewer from '../SVGElementViewer.vue';
 import { useTileLook } from '@/utils/useEditorLook';
-import { buildExampleSolver, createExampleLibrary, examples, type ExampleDefinition } from '@/utils/examples';
+import {
+  buildExampleModal,
+  buildExampleSolver,
+  createExampleLibrary,
+  examples,
+  type ExampleDefinition,
+} from '@/utils/examples';
+import { useEditorLook } from '@/utils/useEditorLook';
+import { resolveUnits } from '@edubeam/plot';
+import { useViewerStore } from '@/store/viewer';
 import { docsUrl, trackDocsClick } from '@/utils/docs';
 import { replaceModel, resetModel } from '@/utils';
 import { useProjectStore } from '@/store/project';
@@ -85,6 +97,19 @@ import { eventBus, EventType } from '@/EventBus';
 /** The previews drawn on the theme's canvas, as the editor is */
 const themeName = useThemeName();
 const tileLook = useTileLook();
+/**
+ * A vibration example's tile shows its first mode, which only plot draws: in the tiles' look, whichever
+ * renderer the canvas uses, its masses as the loads and the mode without values
+ */
+const editorLook = useEditorLook();
+const modalTileLook = computed(() => ({
+  ...editorLook.value,
+  units: resolveUnits(),
+  resultsScalePx: 28,
+  supportSize: 0.5,
+  fontSize: 13,
+  modeShape: true,
+}));
 
 const open = ref(true);
 
@@ -98,6 +123,7 @@ const previews = examples.map((example) => {
   return {
     ...example,
     solver,
+    modal: buildExampleModal(example),
     nodes: [...solver.domain.nodes.values()],
     elements: [...solver.domain.elements.values()],
     nodalLoads: solver.loadCases[0].nodalLoadList,
@@ -122,6 +148,13 @@ const load = (example: ExampleDefinition) => {
     createExampleLibrary(projectStore.solver);
     example.build(projectStore.solver);
   });
+
+  // An example opens in its own analysis: the static ones show their forces, the vibration ones their modes
+  const viewerStore = useViewerStore();
+  viewerStore.analysis = example.analysis ?? 'static';
+  projectStore.modeIndex = 0;
+  if (viewerStore.analysis === 'modal') viewerStore.showModeShape = true;
+  projectStore.solve();
 
   closeModal();
   eventBus.emit(EventType.FIT_CONTENT);

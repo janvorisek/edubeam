@@ -42,7 +42,9 @@ const open = () => appStore.openSettings('lang');
 /* Tucked into the corner, just inside the rulers */
 .axes-helper {
   position: absolute;
-  z-index: 100;
+  // Under the tools and controls (100): a short drawing, the bottom bar pulled up, brings the tool
+  // rail down over this corner, and its buttons must stay on top and take the click
+  z-index: 99;
   left: 20px;
   bottom: 20px;
   display: block;

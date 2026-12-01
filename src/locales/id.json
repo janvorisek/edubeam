@@ -79,7 +79,8 @@
     "hingeEnd": "Sendi akhir",
     "hinge": "Sendi",
     "from": "Dari",
-    "to": "Ke"
+    "to": "Ke",
+    "splitInHalf": "Bagi dua di tengah"
   },
   "loads": {
     "addNodalLoad": "Tambah beban joint",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "Sumbu global",
     "nodeAxes": "Sumbu titik",
-    "alongSupportAxes": "Searah sumbu tumpuan itu sendiri."
+    "alongSupportAxes": "Searah sumbu tumpuan itu sendiri.",
+    "nodalMass": "Massa nodal",
+    "elementMass": "Massa elemen",
+    "addNodalMass": "Tambah massa nodal",
+    "addElementMass": "Tambah massa elemen",
+    "mass": "Massa"
   },
   "tabs": {
     "nodes": "Joint",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "Penampang ini tidak simetris terhadap bidang portal. Analisis 2D hanya eksak jika batang ditahan terhadap lendutan ke samping (keluar dari layar) dan terhadap puntir di sepanjang batang, misalnya oleh pelat atau bresing yang rapat; tumpuan di joint saja tidak cukup. Batang yang bebas juga akan terpuntir karena beban bekerja di luar pusat gesernya, dan puntir itu tidak diperhitungkan dalam lendutan.",
       "outOfPlaneRestrained": "Ditahan ke samping dan terhadap puntir di sepanjang batang: {inertia}",
       "outOfPlaneFree": "Bebas melendut ke samping (puntir tetap tidak diperhitungkan): {inertia}"
+    },
+    "mass": {
+      "edit": "Ubah massa"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "Garis dimensi",
     "nodal-load": "Beban joint",
     "element-load": "Beban elemen",
-    "prescribedbc-load": "Perpindahan tumpuan"
+    "prescribedbc-load": "Perpindahan tumpuan",
+    "nodal-mass": "Massa nodal",
+    "element-mass": "Massa elemen"
   },
   "validators": {
     "enterValue": "Masukkan nilai",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "Beban suhu",
         "blurb": "Balok sederhana 8 m dengan beban suhu merata dan tidak merata."
+      },
+      "massOnCantilever": {
+        "title": "Massa pada kantilever",
+        "blurb": "Massa 500 kg pada kantilever ringan 3 m: satu mode melintang yang bisa diperiksa manual, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "Portal dua lantai",
+        "blurb": "Pelat lantai kaku 4 t di atas kolom fleksibel: pada mode 1 lantai bergoyang bersama, pada mode 2 berlawanan."
+      },
+      "beamOwnMass": {
+        "title": "Balok dengan massanya sendiri",
+        "blurb": "Balok sederhana 6 m dengan 50 kg/m: mode-modenya berupa setengah gelombang sinus, (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam tersedia dalam Bahasa Indonesia.",
     "switch": "Beralih ke Bahasa Indonesia",
     "dismiss": "Tidak, terima kasih"
+  },
+  "analysis": {
+    "title": "Analisis",
+    "static": "Statik linear",
+    "modal": "Modal",
+    "mode": "Mode",
+    "modeOf": "Mode {n} dari {count}",
+    "previousMode": "Mode sebelumnya",
+    "nextMode": "Mode berikutnya",
+    "play": "Putar",
+    "pause": "Jeda",
+    "noMass": "Letakkan massa pada nodal atau sepanjang elemen untuk melihat bagaimana struktur bergetar.",
+    "modeShape": "Bentuk mode",
+    "masses": "Massa",
+    "noModes": "Massa berada di tempat yang tidak dapat bergerak: letakkan massa di tempat struktur dapat bergetar.",
+    "shapeNote": "Mode {n} di nodal, diskalakan agar perpindahan terbesar bernilai 1; rotasi dengan faktor yang sama.",
+    "modes": "Mode"
   }
 }

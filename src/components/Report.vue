@@ -14,6 +14,7 @@ import { useProjectStore } from '@/store/project';
 import { useViewerStore, type ReportFigure, type ReportPaper } from '@/store/viewer';
 import {
   editorFigureSvg,
+  editorScene,
   chainDimensions,
   editorSheet,
   extremeDimensions,
@@ -43,7 +44,7 @@ watch(
   () => {
     if (!open.value) return;
     try {
-      model.value = readEditorModel(projectStore.solver);
+      model.value = readEditorModel(projectStore.solver, viewerStore.analysis);
     } catch (error) {
       console.warn('[report] cannot read the model', error);
       model.value = null;
@@ -255,9 +256,81 @@ const drawFigures = (m: PlotModel, width: number, maxHeight: number): DrawnFigur
   }));
 };
 
+/* ── The modal analysis: its masses, then its modes ──────────────────────────────────────────── */
+/** At most this many modes: the lowest are the ones a class asks for, and the ones a model gets right */
+const MAX_MODES = 6;
+
+const modal = computed(() => viewerStore.analysis === 'modal');
+
+/** Frequencies span orders of magnitude, so significant digits, as the mode bar writes them */
+const modeFormat = computed(() => new Intl.NumberFormat(appStore.locale, { maximumSignificantDigits: 4 }));
+
+/**
+ * The masses as given, then each mode's shape, all in one frame fitted to the first mode: a mode
+ * has no size of its own, so each is drawn at the deformed shape's size and no values are written.
+ */
+const drawModalFigures = (m: PlotModel, width: number, maxHeight: number): DrawnFigure[] => {
+  const solver = projectStore.modal;
+  const structure: PlotLayer[] = ['members'];
+  if (viewerStore.showSupports) structure.push('supports');
+  const massLayers = new Set<PlotLayer>([
+    ...structure,
+    'loads',
+    ...(viewerStore.showNodeLabels ? ['nodeLabels' as const] : []),
+  ]);
+  const modeLayers = new Set<PlotLayer>([...structure, 'w']);
+  const modes = (solver?.modes ?? []).slice(0, MAX_MODES);
+  const modeLook = { ...look.value, modeShape: true };
+  const modelOf = (i: number) => readEditorModel(solver!, 'modal', i);
+
+  // One frame for all. A mode swings at most the deformed shape's size, in px, whichever way it goes:
+  // that much room all round the structure keeps every mode clear of its title and of the next figure
+  const [{ fit }] = editorSheet(m, modeLook, [massLayers], {
+    width,
+    maxHeight,
+    padding: 16 + modeLook.resultsScalePx,
+  });
+  const figure = (title: DrawnFigure['title'], model: PlotModel, layers: ReadonlySet<PlotLayer>): DrawnFigure => {
+    const whole = { ...fit, ty: fit.ty + TITLE_BAND, height: fit.height + TITLE_BAND };
+    const scene = editorScene(model, modeLook, layers, fit, undefined, fit);
+    const svg = editorFigureSvg({ fit, scene }, modeLook, viewerStore.colors, {
+      background: false,
+      under: guides(whole),
+      shift: TITLE_BAND,
+    });
+    return { figure: 'w', title, svg, height: whole.height };
+  };
+  const f = modeFormat.value;
+  return [
+    figure({ label: t('analysis.masses') }, m, massLayers),
+    ...modes.map((mode, i) =>
+      figure(
+        {
+          label: `${t('analysis.modeOf', { n: i + 1, count: solver!.modes.length })} · f = ${f.format(mode.frequency)} Hz · T = ${
+            Number.isFinite(mode.period) ? f.format(mode.period) : '∞'
+          } s`,
+        },
+        modelOf(i),
+        modeLayers
+      )
+    ),
+  ];
+};
+
 const figures = computed((): DrawnFigure[] => {
   const m = model.value;
   if (!open.value || !m || m.nodes.length === 0) return [];
+  if (modal.value) {
+    try {
+      const { width, height } = paper.value.inner;
+      const perLine = viewerStore.reportLayout === 'row' ? Math.max(1, Math.floor(width / ROW_MIN_WIDTH)) : 1;
+      // Two to a page in a column: a mode needs room to swing
+      return drawModalFigures(m, Math.floor(width / perLine), Math.floor(height / 2) - TITLE_BAND);
+    } catch (error) {
+      console.warn('[report] cannot draw the modes', error);
+      return [];
+    }
+  }
   try {
     return drawFigures(m, box.value.width, box.value.maxHeight);
   } catch (error) {
@@ -272,7 +345,12 @@ const figures = computed((): DrawnFigure[] => {
  */
 const pages = computed((): DrawnFigure[][] => {
   if (!open.value) return [];
-  const { perLine } = box.value;
+  const { width } = paper.value.inner;
+  const perLine = modal.value
+    ? viewerStore.reportLayout === 'row'
+      ? Math.max(1, Math.floor(width / ROW_MIN_WIDTH))
+      : 1
+    : box.value.perLine;
   const room = paper.value.inner.height;
   const lines: DrawnFigure[][] = [];
   figures.value.forEach((f, i) => {
@@ -387,7 +465,7 @@ figure svg { display: block; }
         <v-btn value="row" prepend-icon="mdi-view-column-outline">{{ $t('report.row') }}</v-btn>
       </v-btn-toggle>
       <!-- As the export dialog's layers: a chip in the figure's colour, filled while it is on -->
-      <v-chip-group v-model="viewerStore.reportFigures" multiple class="report-chips">
+      <v-chip-group v-if="!modal" v-model="viewerStore.reportFigures" multiple class="report-chips">
         <v-chip
           v-for="f in FIGURES"
           :key="f"

@@ -79,7 +79,8 @@
     "hingeEnd": "Articulație la sfârșit",
     "hinge": "Articulație",
     "from": "De la",
-    "to": "Până la"
+    "to": "Până la",
+    "splitInHalf": "Împarte în două"
   },
   "loads": {
     "addNodalLoad": "Adaugă încărcare nodală",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "Axe globale",
     "nodeAxes": "Axele nodului",
-    "alongSupportAxes": "După axele proprii ale reazemului."
+    "alongSupportAxes": "După axele proprii ale reazemului.",
+    "nodalMass": "Masă nodală",
+    "elementMass": "Masă pe element",
+    "addNodalMass": "Adaugă masă nodală",
+    "addElementMass": "Adaugă masă pe element",
+    "mass": "Masă"
   },
   "tabs": {
     "nodes": "Noduri",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "Această secțiune nu este simetrică față de planul cadrului. Un calcul 2D este exact numai dacă bara este împiedicată să se deplaseze lateral (perpendicular pe ecran) și să se răsucească pe toată lungimea ei, de exemplu de o placă sau de contravântuiri dese; reazemele din noduri nu sunt suficiente. O bară liberă se și răsucește, deoarece încărcările acționează excentric față de centrul de forfecare, iar această răsucire nu este inclusă în deplasări.",
       "outOfPlaneRestrained": "Fixată lateral și împotriva răsucirii pe toată lungimea: {inertia}",
       "outOfPlaneFree": "Liberă să se deplaseze lateral (răsucirea tot nu este inclusă): {inertia}"
+    },
+    "mass": {
+      "edit": "Editează masa"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "Cotă",
     "nodal-load": "Încărcare nodală",
     "element-load": "Încărcare pe element",
-    "prescribedbc-load": "Deplasare impusă"
+    "prescribedbc-load": "Deplasare impusă",
+    "nodal-mass": "Masă nodală",
+    "element-mass": "Masă pe element"
   },
   "validators": {
     "enterValue": "Introdu o valoare",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "Variație de temperatură",
         "blurb": "Grindă simplu rezemată de 8 m cu variație de temperatură uniformă și neuniformă."
+      },
+      "massOnCantilever": {
+        "title": "Masă pe o consolă",
+        "blurb": "O masă de 500 kg pe o consolă ușoară de 3 m: un mod transversal de verificat de mână, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "Cadru cu două niveluri",
+        "blurb": "Planșee rigide de 4 t pe stâlpi flexibili: în modul 1 nivelurile oscilează împreună, în modul 2 în opoziție."
+      },
+      "beamOwnMass": {
+        "title": "Grindă cu masă proprie",
+        "blurb": "Grindă simplu rezemată de 6 m cu 50 kg/m: modurile ei sunt semiunde sinusoidale, (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam este disponibil în limba română.",
     "switch": "Treci la română",
     "dismiss": "Nu, mulțumesc"
+  },
+  "analysis": {
+    "title": "Analiză",
+    "static": "Static liniar",
+    "modal": "Modală",
+    "mode": "Mod propriu",
+    "modeOf": "Modul {n} din {count}",
+    "previousMode": "Modul anterior",
+    "nextMode": "Modul următor",
+    "play": "Redă",
+    "pause": "Pauză",
+    "noMass": "Pune o masă într-un nod sau de-a lungul unui element ca să vezi cum vibrează structura.",
+    "modeShape": "Formă proprie",
+    "masses": "Mase",
+    "noModes": "Masele sunt doar acolo unde nimic nu se poate mișca: pune o masă acolo unde structura poate vibra.",
+    "shapeNote": "Modul {n} în noduri, scalat astfel încât cea mai mare deplasare să fie 1; rotirile în același raport.",
+    "modes": "Moduri"
   }
 }

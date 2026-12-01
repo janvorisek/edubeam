@@ -1,4 +1,4 @@
-import { Beam2D, BeamElementTrapezoidalEdgeLoad, Element, NodalLoad, Node } from '@edubeam/fem';
+import { Beam2D, BeamElementTrapezoidalEdgeLoad, BeamMass, Element, NodalLoad, NodalMass, Node } from '@edubeam/fem';
 import { availableLocales, i18n } from '../plugins/i18n';
 import { useProjectStore } from '../store/project';
 import { Command, IKeyValue, undoRedoManager } from '../CommandManager';
@@ -39,6 +39,8 @@ type ProjectSnapshot = {
     nodalLoads: number[];
     elementLoads: number[];
     prescribedBC: number[];
+    nodalMasses: number[];
+    elementMasses: number[];
     dimensions: string[];
   };
 };
@@ -56,6 +58,8 @@ const captureProjectSnapshot = (): ProjectSnapshot => {
       nodalLoads: [...projectStore.selection2.nodalLoads],
       elementLoads: [...projectStore.selection2.elementLoads],
       prescribedBC: [...projectStore.selection2.prescribedBC],
+      nodalMasses: [...projectStore.selection2.nodalMasses],
+      elementMasses: [...projectStore.selection2.elementMasses],
       dimensions: [...projectStore.selection2.dimensions],
     },
   };
@@ -78,6 +82,8 @@ const restoreProjectSnapshot = (snapshot: ProjectSnapshot) => {
   projectStore.selection2.nodalLoads = [...snapshot.selection2.nodalLoads];
   projectStore.selection2.elementLoads = [...snapshot.selection2.elementLoads];
   projectStore.selection2.prescribedBC = [...snapshot.selection2.prescribedBC];
+  projectStore.selection2.nodalMasses = [...snapshot.selection2.nodalMasses];
+  projectStore.selection2.elementMasses = [...snapshot.selection2.elementMasses];
   projectStore.selection2.dimensions = [...snapshot.selection2.dimensions];
   projectStore.pruneSelection2();
 
@@ -133,6 +139,8 @@ export const resetModel = ({ materials = true, crossSections = true } = {}) => {
     loadCase.prescribedBC = [];
     loadCase.nodalLoadList = [];
     loadCase.elementLoadList = [];
+    loadCase.nodalMassList = [];
+    loadCase.elementMassList = [];
   }
 
   projectStore.solver.domain.elements.clear();
@@ -297,6 +305,13 @@ export const exportJSON = () => {
           prescribedValues: pbc.prescribedValues,
         };
       }),
+      // Only when there are any, so files without masses stay as they were
+      ...(lc.nodalMassList.length > 0
+        ? { nodalMasses: lc.nodalMassList.map((m) => ({ target: m.target, mass: m.mass })) }
+        : {}),
+      ...(lc.elementMassList.length > 0
+        ? { elementMasses: lc.elementMassList.map((m) => ({ target: m.target, mass: m.mass })) }
+        : {}),
     };
   });
 
@@ -408,6 +423,25 @@ export const importJSON = (json: any) => {
 
       for (const pbc of loadCase.prescribedBC) {
         useProjectStore().solver.loadCases[0].createPrescribedDisplacement(pbc.target, pbc.prescribedValues);
+      }
+
+      // Files from before masses have neither list; an entry without a finite mass is left out
+      const masses = (list: unknown): { target: string; mass: number }[] =>
+        (Array.isArray(list) ? (list as unknown[]) : []).flatMap((m: unknown) => {
+          if (typeof m !== 'object' || m === null || !('target' in m) || !('mass' in m)) return [];
+          const { target, mass } = m;
+          return (typeof target === 'string' || typeof target === 'number') &&
+            typeof mass === 'number' &&
+            Number.isFinite(mass) &&
+            mass > 0
+            ? [{ target: String(target), mass }]
+            : [];
+        });
+      for (const m of masses(loadCase.nodalMasses)) {
+        useProjectStore().solver.loadCases[0].createNodalMass(m.target, m.mass);
+      }
+      for (const m of masses(loadCase.elementMasses)) {
+        useProjectStore().solver.loadCases[0].createBeamMass(m.target, m.mass);
       }
     }
   }
@@ -763,6 +797,10 @@ const relabel = (map: string, item: EntityWithLabel, label: string) => {
       for (const bc of loadCase.prescribedBC) {
         if (bc.target == prevId) bc.target = label;
       }
+
+      for (const mass of loadCase.nodalMassList) {
+        if (mass.target == prevId) mass.target = label;
+      }
     }
 
     for (const dim of projectStore.dimensions) {
@@ -776,6 +814,10 @@ const relabel = (map: string, item: EntityWithLabel, label: string) => {
     for (const loadCase of projectStore.solver.loadCases) {
       for (const load of loadCase.elementLoadList) {
         if (load.target == prevId) load.target = label;
+      }
+
+      for (const mass of loadCase.elementMassList) {
+        if (mass.target == prevId) mass.target = label;
       }
     }
   }
@@ -850,7 +892,7 @@ export const changeLoadTarget = (load: { target: string }, target: string | numb
 const removeElementFromModel = (id: string) => {
   setUnsolved();
 
-  // delete element load
+  // delete element load, and its masses
   for (const lc of useProjectStore().solver.loadCases) {
     for (let i = 0; i < lc.elementLoadList.length; i++) {
       if (lc.elementLoadList[i].target === id) {
@@ -858,6 +900,7 @@ const removeElementFromModel = (id: string) => {
         i--;
       }
     }
+    lc.elementMassList = lc.elementMassList.filter((mass) => mass.target !== id);
   }
 
   // Remove from selections
@@ -916,6 +959,8 @@ const removeNodeFromModel = (id: string) => {
         loadCase.prescribedBC.splice(i, 1);
       }
     }
+
+    loadCase.nodalMassList = loadCase.nodalMassList.filter((mass) => mass.target !== id);
   }
 
   // Remove from selections
@@ -1036,6 +1081,14 @@ export const deletePrescribedDisplacement = (load: unknown, _id?: number, trackH
   }
 
   executeModelMutationWithUndo(() => removePrescribedDisplacementFromModel(load));
+};
+
+/** Deletes a mass of the modal analysis, on a node or along a member, as one undoable step. */
+export const deleteMass = (mass: NodalMass | BeamMass) => {
+  const lc = useProjectStore().solver.loadCases[0];
+  executeModelMutationWithUndo(() =>
+    removeLoadFromList(mass instanceof NodalMass ? lc.nodalMassList : lc.elementMassList, mass)
+  );
 };
 
 export const nameBeamForce = (dof: number) => {

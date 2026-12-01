@@ -79,7 +79,8 @@
     "hingeEnd": "Bitiş mafsalı",
     "hinge": "Mafsal",
     "from": "Başlangıç",
-    "to": "Bitiş"
+    "to": "Bitiş",
+    "splitInHalf": "Ortadan böl"
   },
   "loads": {
     "addNodalLoad": "Düğüm yükü ekle",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "Global eksenler",
     "nodeAxes": "Düğüm eksenleri",
-    "alongSupportAxes": "Mesnedin kendi eksenleri boyunca."
+    "alongSupportAxes": "Mesnedin kendi eksenleri boyunca.",
+    "nodalMass": "Düğüm kütlesi",
+    "elementMass": "Eleman kütlesi",
+    "addNodalMass": "Düğüm kütlesi ekle",
+    "addElementMass": "Eleman kütlesi ekle",
+    "mass": "Kütle"
   },
   "tabs": {
     "nodes": "Düğümler",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "Kesit çerçeve düzlemine göre simetrik değildir. 2B analiz ancak eleman tüm boyu boyunca yanal yer değiştirmeye (ekran düzleminin dışına) ve burulmaya karşı tutulursa kesindir; örneğin bir döşemeyle veya sık aralıklı çaprazlarla. Yalnızca düğümlerdeki mesnetler yeterli değildir. Serbest bir eleman, yükler kayma merkezinden geçmediği için ayrıca burulur ve bu burulma yer değiştirmelere dahil edilmez.",
       "outOfPlaneRestrained": "Tüm boyu boyunca yanal olarak ve burulmaya karşı tutulu: {inertia}",
       "outOfPlaneFree": "Yanal yönde serbest (burulma yine dahil değil): {inertia}"
+    },
+    "mass": {
+      "edit": "Kütleyi düzenle"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "Ölçü çizgisi",
     "nodal-load": "Düğüm yükü",
     "element-load": "Eleman yükü",
-    "prescribedbc-load": "Öngörülen yer değiştirme"
+    "prescribedbc-load": "Öngörülen yer değiştirme",
+    "nodal-mass": "Düğüm kütlesi",
+    "element-mass": "Eleman kütlesi"
   },
   "validators": {
     "enterValue": "Bir değer girin",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "Sıcaklık yüklemesi",
         "blurb": "Düzgün ve düzgün olmayan sıcaklık değişimi etkisindeki 8 m'lik basit mesnetli kiriş."
+      },
+      "massOnCantilever": {
+        "title": "Konsolda kütle",
+        "blurb": "Hafif 3 m'lik bir konsolda 500 kg kütle: elle kontrol edilebilen tek bir enine mod, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "İki katlı çerçeve",
+        "blurb": "Esnek kolonlar üzerinde 4 t'luk rijit döşemeler: 1. modda katlar birlikte, 2. modda zıt yönde salınır."
+      },
+      "beamOwnMass": {
+        "title": "Kendi kütlesi olan kiriş",
+        "blurb": "50 kg/m'lik 6 m basit kiriş: modları yarım sinüs dalgalarıdır, (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam Türkçe olarak da kullanılabilir.",
     "switch": "Türkçeye geç",
     "dismiss": "Hayır, teşekkürler"
+  },
+  "analysis": {
+    "title": "Analiz",
+    "static": "Doğrusal statik",
+    "modal": "Modal",
+    "mode": "Mod",
+    "modeOf": "Mod {n} / {count}",
+    "previousMode": "Önceki mod",
+    "nextMode": "Sonraki mod",
+    "play": "Oynat",
+    "pause": "Duraklat",
+    "noMass": "Yapının nasıl titreştiğini görmek için bir düğüme veya bir eleman boyunca kütle yerleştirin.",
+    "modeShape": "Mod şekli",
+    "masses": "Kütleler",
+    "noModes": "Kütleler hiçbir şeyin hareket edemediği yerlerde: yapının titreşebileceği bir yere kütle yerleştirin.",
+    "shapeNote": "Düğümlerde mod {n}; en büyük yer değiştirme 1 olacak şekilde ölçeklenmiştir, dönmeler aynı oranda.",
+    "modes": "Modlar"
   }
 }

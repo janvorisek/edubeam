@@ -9,7 +9,7 @@ import {
   type Beam2D,
   type Node,
 } from '@edubeam/fem';
-import { splitBeamAtNode, splitRatioAlongBeam } from '@/utils/splitBeam';
+import { splitBeamAtNode, splitBeamInHalf, splitRatioAlongBeam } from '@/utils/splitBeam';
 
 const E = 210e9;
 const IY = 1e-5;
@@ -133,5 +133,26 @@ describe('splitting a beam', () => {
 
     expect((solver.domain.getElement('1a') as Beam2D).hinges).toEqual([true, false]);
     expect((solver.domain.getElement('1b') as Beam2D).hinges).toEqual([false, true]);
+  });
+});
+
+describe('splitting a member in half', () => {
+  it('puts a new node at its middle, numbered as a new node is, and keeps the results', () => {
+    const solver = beam([DofID.Dx, DofID.Dz]);
+    solver.loadCases[0].createBeamElementUniformEdgeLoad('1', [0, 10_000], true);
+    solver.loadCases[0].createBeamMass('1', 50);
+    solver.solve();
+    const before = reaction(solver, 'A', DofID.Dz);
+
+    const label = splitBeamInHalf(solver, solver.domain.getElement('1') as Beam2D);
+    expect(label).toBe('3');
+    expect(solver.domain.getNode('3').coords).toEqual([3, 0, 0]);
+    expect([...solver.domain.elements.keys()].sort()).toEqual(['1a', '1b']);
+    expect(solver.loadCases[0].elementLoadList.map((l) => l.target).sort()).toEqual(['1a', '1b']);
+    expect(solver.loadCases[0].elementMassList.map((m) => m.target).sort()).toEqual(['1a', '1b']);
+
+    solver.codeNumberGenerated = false;
+    solver.solve();
+    expect(reaction(solver, 'A', DofID.Dz)).toBeCloseTo(before, 6);
   });
 });

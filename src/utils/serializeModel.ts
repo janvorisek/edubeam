@@ -1,5 +1,5 @@
 import {
-  LinearStaticSolver,
+  type Solver,
   Beam2D,
   BeamElementUniformEdgeLoad,
   BeamConcentratedLoad,
@@ -120,6 +120,9 @@ export const isValidSerializedModel = (tmp: unknown): boolean => {
     ) &&
     isRowList(m.nl, (r) => isLabel(r[0]) && isDofValues(r[1]) && isOptionalBool(r[2])) &&
     isRowList(m.pd, (r) => isLabel(r[0]) && isDofValues(r[1])) &&
+    // A mass is positive: none or a negative one would make no structure that can vibrate
+    isRowList(m.nm, (r) => isLabel(r[0]) && isFiniteNumber(r[1]) && (r[1] as number) > 0) &&
+    isRowList(m.em, (r) => isLabel(r[0]) && isFiniteNumber(r[1]) && (r[1] as number) > 0) &&
     (m.d === undefined || (Array.isArray(m.d) && m.d.length <= MAX_ENTITIES))
   );
 };
@@ -187,7 +190,7 @@ export const fromShareParam = (param: string): string | null => {
   }
 };
 
-export const serializeModel = (ls: LinearStaticSolver, dims: DimensionLine[]) => {
+export const serializeModel = (ls: Solver, dims: DimensionLine[]) => {
   const _nodes = [];
   const _elements = [];
   const _materials = [];
@@ -255,6 +258,10 @@ export const serializeModel = (ls: LinearStaticSolver, dims: DimensionLine[]) =>
     pd.push([load.target, load.prescribedValues]);
   });
 
+  // Masses for the dynamic analysis: [node, kg] and [member, kg/m]
+  const nmasses = ls.loadCases[0].nodalMassList.map((m) => [m.target, m.mass]);
+  const emasses = ls.loadCases[0].elementMassList.map((m) => [m.target, m.mass]);
+
   const obj: {
     n?: unknown[];
     e?: unknown[];
@@ -267,6 +274,8 @@ export const serializeModel = (ls: LinearStaticSolver, dims: DimensionLine[]) =>
     pd?: unknown[];
     d?: unknown[];
     etr?: unknown[];
+    nm?: unknown[];
+    em?: unknown[];
   } = {};
 
   if (_nodes.length > 0) obj.n = _nodes;
@@ -279,6 +288,8 @@ export const serializeModel = (ls: LinearStaticSolver, dims: DimensionLine[]) =>
   if (etraploads.length > 0) obj.etr = etraploads;
   if (nloads.length > 0) obj.nl = nloads;
   if (pd.length > 0) obj.pd = pd;
+  if (nmasses.length > 0) obj.nm = nmasses;
+  if (emasses.length > 0) obj.em = emasses;
 
   obj.d = dims.map((e) => {
     const id = ensureDimensionId(e);
@@ -299,7 +310,7 @@ export const serializeModel = (ls: LinearStaticSolver, dims: DimensionLine[]) =>
  * Loads a serialized model into `ls`. Returns `false` (and leaves the solver untouched)
  * when the payload is malformed, so callers never end up with a half-cleared model.
  */
-export const deserializeModel = (base64String: string, ls: LinearStaticSolver, dims): boolean => {
+export const deserializeModel = (base64String: string, ls: Solver, dims): boolean => {
   const tmp = parseSerializedModel(base64String);
 
   if (tmp === null) return false;
@@ -380,6 +391,14 @@ export const deserializeModel = (base64String: string, ls: LinearStaticSolver, d
     for (const e of tmp.pd) {
       ls.loadCases[0].createPrescribedDisplacement(e[0], e[1]);
     }
+  }
+
+  if ('nm' in tmp) {
+    for (const e of tmp.nm) ls.loadCases[0].createNodalMass(e[0], e[1]);
+  }
+
+  if ('em' in tmp) {
+    for (const e of tmp.em) ls.loadCases[0].createBeamMass(e[0], e[1]);
   }
 
   if ('d' in tmp) {

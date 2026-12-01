@@ -3,7 +3,7 @@ import { useAppStore } from '@/store/app';
 import { parseNumberInput } from '@/utils/numberInput';
 
 /** The quantities a value typed into a tool's banner can be */
-type Quantity = 'Force' | 'ForceDistance' | 'Moment';
+type Quantity = 'Force' | 'ForceDistance' | 'Moment' | 'Mass' | 'MassDistance';
 
 /**
  * A value typed in the units on show, held as the SI value it means: a change of the units, or of
@@ -22,7 +22,11 @@ export const useDisplayValue = (quantity: Quantity, vertical: boolean, shown: nu
         ? appStore.convertForce(si)
         : quantity === 'Moment'
           ? appStore.convertMoment(si)
-          : appStore.convertForceDistance(si);
+          : quantity === 'Mass'
+            ? appStore.convertMass(si)
+            : quantity === 'MassDistance'
+              ? appStore.convertMassDistance(si)
+              : appStore.convertForceDistance(si);
     return vertical ? appStore.vertical(value) : value;
   };
   const toSI = (display: number) => {
@@ -32,7 +36,11 @@ export const useDisplayValue = (quantity: Quantity, vertical: boolean, shown: nu
       ? appStore.convertInverseForce(value)
       : quantity === 'Moment'
         ? appStore.convertInverseMoment(value)
-        : appStore.convertInverseForceDistance(value);
+        : quantity === 'Mass'
+          ? appStore.convertInverseMass(value)
+          : quantity === 'MassDistance'
+            ? appStore.convertInverseMassDistance(value)
+            : appStore.convertInverseForceDistance(value);
   };
 
   const text = ref(`${vertical ? appStore.vertical(shown) : shown}`);

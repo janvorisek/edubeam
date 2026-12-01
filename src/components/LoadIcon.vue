@@ -57,6 +57,24 @@ withDefaults(defineProps<{ type: ToolLoadKind; size?: number }>(), { size: 24 })
       <line x1="2" y1="21.5" x2="22" y2="21.5" />
     </template>
 
+    <!-- A weight with its handle, as a mass is drawn on a scale -->
+    <template v-else-if="type === 'mass'">
+      <circle cx="12" cy="5.5" r="2.5" />
+      <path d="M7.5 9.5 H16.5 L19.5 20.5 H4.5 Z" fill="currentColor" />
+    </template>
+
+    <!-- Small weights standing all along a member -->
+    <template v-else-if="type === 'memberMass'">
+      <line x1="2" y1="20.5" x2="22" y2="20.5" />
+      <path
+        v-for="x in [5, 12, 19]"
+        :key="x"
+        :d="`M${x - 2} 11 H${x + 2} L${x + 3.25} 18 H${x - 3.25} Z`"
+        fill="currentColor"
+        stroke-width="1"
+      />
+    </template>
+
     <!-- A row of arrows under one line -->
     <template v-else>
       <line x1="3" y1="5" x2="21" y2="5" />

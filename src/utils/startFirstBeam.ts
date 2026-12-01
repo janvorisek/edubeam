@@ -19,6 +19,8 @@ export const startFirstBeam = () => {
   projectStore.clearSelection();
   projectStore.clearSelection2();
 
+  // The task is a static one: a beam held and loaded, and its diagrams
+  useViewerStore().analysis = 'static';
   // Opening the display options is one of the task's steps.
   useViewerStore().settingsOpen = false;
   useAppStore().firstBeamActive = true;

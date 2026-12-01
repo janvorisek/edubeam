@@ -1,6 +1,6 @@
 // Utilities
 import { defineStore } from 'pinia';
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import type { ViewBox } from '@/utils/fitBounds';
 import { defaultGridStep } from '@/utils/grid';
 import { DEFAULT_DIAGRAM_STYLE, type DiagramStyle } from '@/utils/diagramStyle';
@@ -88,6 +88,30 @@ export const useViewerStore = defineStore(
     const reportPaper = ref<ReportPaper>(useAppStore().unitSystem === 'us' ? 'letter' : 'a4');
     const reportOrientation = ref<'portrait' | 'landscape'>('portrait');
 
+    /**
+     * Which analysis the viewer shows: `static`, forces and their results, or `modal`, the masses
+     * and the structure's natural modes of vibration. The model is the same; each shows its own loads.
+     */
+    const analysis = ref<'static' | 'modal'>('static');
+    /** The modal analysis' mode shape, a switch of its own: the static deformed shape keeps its state */
+    const showModeShape = ref(true);
+    /** Swing the mode shape; off (the default), it stands still at full amplitude until played. */
+    const animateModes = ref(false);
+
+    /**
+     * What is drawn, as against what is switched on: the static results and loads only in the static
+     * analysis, the masses and the mode shape only in the modal one. The switches keep their state
+     * across a change of analysis.
+     */
+    const isStatic = computed(() => analysis.value === 'static');
+    const drawNormalForce = computed(() => showNormalForce.value && isStatic.value);
+    const drawShearForce = computed(() => showShearForce.value && isStatic.value);
+    const drawBendingMoment = computed(() => showBendingMoment.value && isStatic.value);
+    const drawDeformedShape = computed(() => showDeformedShape.value && isStatic.value);
+    const drawReactions = computed(() => showReactions.value && isStatic.value);
+    const drawLoads = computed(() => showLoads.value && isStatic.value);
+    const drawMasses = computed(() => showLoads.value && !isStatic.value);
+
     /** The display options: open where there is room for them beside the drawing, which a phone has not */
     const settingsOpen = ref(!compactScreen());
 
@@ -97,6 +121,9 @@ export const useViewerStore = defineStore(
      */
     const sanitizeStored = () => {
       if (renderer.value !== 'classic' && renderer.value !== 'plot') renderer.value = 'classic';
+      if (analysis.value !== 'static' && analysis.value !== 'modal') analysis.value = 'static';
+      if (typeof animateModes.value !== 'boolean') animateModes.value = false;
+      if (typeof showModeShape.value !== 'boolean') showModeShape.value = true;
       if (typeof showReadout.value !== 'boolean') showReadout.value = true;
       if (reportLayout.value !== 'column' && reportLayout.value !== 'row') reportLayout.value = 'column';
       const figures: unknown = reportFigures.value;
@@ -212,6 +239,16 @@ export const useViewerStore = defineStore(
       supportSize,
 
       settingsOpen,
+      analysis,
+      animateModes,
+      showModeShape,
+      drawNormalForce,
+      drawShearForce,
+      drawBendingMoment,
+      drawDeformedShape,
+      drawReactions,
+      drawLoads,
+      drawMasses,
 
       reset,
       sanitizeStored,

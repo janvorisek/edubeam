@@ -61,7 +61,7 @@ const viewerStore = useViewerStore();
 const model = shallowRef<PlotModel | null>(null);
 const readModel = () => {
   try {
-    model.value = readEditorModel(projectStore.solver);
+    model.value = readEditorModel(projectStore.solver, viewerStore.analysis);
   } catch (error) {
     console.warn('[plot renderer] cannot read the model', error);
     model.value = null;
@@ -126,7 +126,7 @@ const highlight = computed((): string => {
     rules.push(`${root} > ${h} { visibility: hidden }`);
     // A hovered load glows in its own colour: drawn on top alone it would look no different where
     // nothing covers it, and a thicker outline changed its shape. Selection, blue, stays apart.
-    if (/^(elementLoad|nodalLoad|prescribed):/.test(props.hovered))
+    if (/^(elementLoad|nodalLoad|prescribed|nodalMass|elementMass):/.test(props.hovered))
       rules.push(`${top} { filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--ebp-load) 65%, transparent)) }`);
     // A hovered member's line thickens, a hovered node's square grows
     rules.push(`${top} > path[data-g="members"]:not([stroke-dasharray]) { stroke-width: 4px }`);
@@ -248,9 +248,24 @@ watch(
     );
     const loads = mergedPaths.value
       .flatMap((path): PlotHit[] =>
-        path.entity && /^(nodalLoad|elementLoad|prescribed):/.test(path.entity)
+        path.entity && /^(nodalLoad|elementLoad|prescribed|nodalMass|elementMass):/.test(path.entity)
           ? [{ entity: path.entity, d: path.d, width: Math.max(12, path.width + 10), area: path.hitArea === true }]
           : []
+      )
+      // A point mass is a ball, a circle rather than a path: its whole disc is what the pointer finds
+      .concat(
+        p.resolved.circles.flatMap((c): PlotHit[] =>
+          c.entity?.startsWith('nodalMass:')
+            ? [
+                {
+                  entity: c.entity,
+                  d: `M${c.cx - c.r} ${c.cy}a${c.r} ${c.r} 0 1 0 ${2 * c.r} 0a${c.r} ${c.r} 0 1 0 ${-2 * c.r} 0Z`,
+                  width: 0,
+                  area: true,
+                },
+              ]
+            : []
+        )
       )
       .sort((a, b) => Number(broad.has(b.entity)) - Number(broad.has(a.entity)));
     const at = new Map(p.nodes.map((n) => [n.id, n]));
@@ -265,7 +280,7 @@ watch(
         : []
     );
     const labels = p.resolved.texts.flatMap((t): PlotLabelHit[] =>
-      t.entity && /^(nodalLoad|elementLoad|prescribed|member):/.test(t.entity)
+      t.entity && /^(nodalLoad|elementLoad|prescribed|nodalMass|elementMass|member):/.test(t.entity)
         ? [
             {
               entity: t.entity,

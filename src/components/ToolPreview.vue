@@ -74,7 +74,7 @@ const fixityOf = (type: SupportType): PlotNode['fixity'] => {
 };
 
 /** The tool's load on the previewed member, as the plot model has it */
-const memberLoad = (l: ToolLoad, at: number): PlotLoad => {
+const memberLoad = (l: ToolLoad, at: number): PlotLoad | null => {
   switch (l.kind) {
     case 'udl':
       return {
@@ -92,6 +92,11 @@ const memberLoad = (l: ToolLoad, at: number): PlotLoad => {
       return { kind: 'pointForce', member: 'ghost', at, fx: l.fx, fz: l.fz, local: l.local };
     case 'moment':
       return { kind: 'pointMoment', member: 'ghost', at, my: l.my };
+    case 'memberMass':
+      return { kind: 'memberMass', member: 'ghost', mass: l.mass };
+    case 'mass':
+      // Only ever on a node; a member previews none
+      return null;
   }
 };
 
@@ -115,7 +120,9 @@ const ghost = computed((): { model: PlotModel; layers: ReadonlySet<PlotLayer> } 
         ? [{ kind: 'nodalForce', node: id, fx: l.fx, fz: l.fz }]
         : l.kind === 'moment'
           ? [{ kind: 'nodalMoment', node: id, my: l.my }]
-          : []
+          : l.kind === 'mass'
+            ? [{ kind: 'nodalMass', node: id, mass: l.mass }]
+            : []
     );
     return { model: { nodes: [plotNode(t.node)], members: [], loads }, layers: new Set<PlotLayer>(['loads']) };
   }
@@ -132,7 +139,7 @@ const ghost = computed((): { model: PlotModel; layers: ReadonlySet<PlotLayer> } 
         ];
   const member = { id: 'ghost', start: nodes[0].id, end: nodes[1].id, hinges: [false, false] as const };
   const at = t && 'beam' in t ? t.at : half;
-  const loads = props.loads.map((l) => memberLoad(l, at));
+  const loads = props.loads.flatMap((l) => memberLoad(l, at) ?? []);
   return { model: { nodes, members: [member], loads }, layers: new Set<PlotLayer>(['loads']) };
 });
 

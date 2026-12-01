@@ -294,6 +294,12 @@ onMounted(() => {
     // cannot wipe the project persisted in localStorage.
     const model = fromShareParam(name);
     if (model !== null) {
+      // The analysis it was shared in: ?analysis=modal for its modes; any other link, every one from
+      // before the modal analysis among them, opens in the static analysis it always showed
+      const modal = params.get('analysis') === 'modal';
+      viewerStore.analysis = modal ? 'modal' : 'static';
+      useProjectStore().modeIndex = 0;
+      if (modal) viewerStore.showModeShape = true;
       const saved = replaceModel('link', () => {
         resetModel();
         deserializeModel(model, solver, useProjectStore().dimensions);

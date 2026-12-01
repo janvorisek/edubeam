@@ -1,7 +1,7 @@
 // Utilities
 import { defineStore } from 'pinia';
-import { LinearStaticSolver, Beam2D } from '@edubeam/fem';
-import { ref, computed, reactive } from 'vue';
+import { LinearStaticSolver, ModalSolver, Beam2D } from '@edubeam/fem';
+import { ref, computed, reactive, shallowRef } from 'vue';
 import { max, min } from 'mathjs';
 import {
   deleteElement,
@@ -24,15 +24,60 @@ import {
   type SolveIssue,
 } from '@/utils/validateSolverModel';
 import { i18n } from '@/plugins/i18n';
+import { useViewerStore } from './viewer';
+
+/** Errors about forces alone, which the modal analysis does not read */
+const FORCE_ONLY_ERRORS: ReadonlySet<string> = new Set([
+  'NODAL_LOAD_MISSING_TARGET',
+  'PRESCRIBED_DISPLACEMENT_MISSING_TARGET',
+  'ELEMENT_LOAD_MISSING_TARGET',
+]);
 
 export const useProjectStore = defineStore(
   'project',
   () => {
-    const model = ref('LinearStaticSolver');
     const _solver = ref('');
     const solver = ref(new LinearStaticSolver());
 
-    const nthEigenVector = ref(1);
+    /**
+     * The modal analysis of the same model, solved on a copy of it: the editor's solver stays the
+     * one every load list, selection index and diagnostic refers to. Null unless the viewer shows
+     * the modal analysis and the model solved.
+     */
+    const modal = shallowRef<ModalSolver | null>(null);
+    /** The mode shown, an index into `modal.modes` (lowest frequency first). */
+    const modeIndex = ref(0);
+    const mode = computed(() => modal.value?.modes[modeIndex.value] ?? null);
+
+    /**
+     * The shown mode along every member and at every node, in global axes, scaled so its largest
+     * displacement is 1: worked out once per mode, as the animation only rescales it.
+     */
+    const modeShape = computed(() => {
+      const m = modal.value;
+      const current = mode.value;
+      if (!m || !current) return null;
+
+      const NSEG = 16;
+      const members = new Map<string, { u: number[]; w: number[] }>();
+      const nodes = new Map<string, [number, number]>();
+      let largest = 0;
+      for (const element of m.domain.elements.values()) {
+        const shape = (element as Beam2D).computeGlobalModeShape(current, NSEG);
+        members.set(element.label, shape);
+        for (let i = 0; i <= NSEG; i++) largest = Math.max(largest, Math.hypot(shape.u[i], shape.w[i]));
+        // From the member's ends, which are in global axes; a node's own may be a rotated support's
+        nodes.set(element.nodes[0], [shape.u[0], shape.w[0]]);
+        nodes.set(element.nodes[1], [shape.u[NSEG], shape.w[NSEG]]);
+      }
+      if (!(largest > 0)) return null;
+      for (const shape of members.values()) {
+        shape.u = shape.u.map((v) => v / largest);
+        shape.w = shape.w.map((v) => v / largest);
+      }
+      for (const [label, [dx, dz]] of nodes) nodes.set(label, [dx / largest, dz / largest]);
+      return { members, nodes };
+    });
 
     const defoScale = ref(1);
     const normalForceScale = ref(1);
@@ -57,6 +102,9 @@ export const useProjectStore = defineStore(
       nodalLoads: number[];
       elementLoads: number[];
       prescribedBC: number[];
+      /** Masses of the modal analysis: indices into nodalMassList and elementMassList */
+      nodalMasses: number[];
+      elementMasses: number[];
       dimensions: string[];
     }>({
       nodes: [],
@@ -64,6 +112,8 @@ export const useProjectStore = defineStore(
       nodalLoads: [],
       elementLoads: [],
       prescribedBC: [],
+      nodalMasses: [],
+      elementMasses: [],
       dimensions: [],
     });
 
@@ -80,6 +130,8 @@ export const useProjectStore = defineStore(
       selection2.nodalLoads = [];
       selection2.elementLoads = [];
       selection2.prescribedBC = [];
+      selection2.nodalMasses = [];
+      selection2.elementMasses = [];
       selection2.dimensions = [];
     };
 
@@ -104,6 +156,8 @@ export const useProjectStore = defineStore(
       selection2.nodalLoads = keep(selection2.nodalLoads, (i) => i < (loadCase?.nodalLoadList.length ?? 0));
       selection2.elementLoads = keep(selection2.elementLoads, (i) => i < (loadCase?.elementLoadList.length ?? 0));
       selection2.prescribedBC = keep(selection2.prescribedBC, (i) => i < (loadCase?.prescribedBC.length ?? 0));
+      selection2.nodalMasses = keep(selection2.nodalMasses, (i) => i < (loadCase?.nodalMassList.length ?? 0));
+      selection2.elementMasses = keep(selection2.elementMasses, (i) => i < (loadCase?.elementMassList.length ?? 0));
       selection2.dimensions = keep(selection2.dimensions, (id) => dimensionIds.has(id));
     };
 
@@ -114,6 +168,8 @@ export const useProjectStore = defineStore(
         selection2.nodalLoads.length > 0 ||
         selection2.elementLoads.length > 0 ||
         selection2.prescribedBC.length > 0 ||
+        selection2.nodalMasses.length > 0 ||
+        selection2.elementMasses.length > 0 ||
         selection2.dimensions.length > 0
       );
     };
@@ -169,12 +225,25 @@ export const useProjectStore = defineStore(
 
     const _solve = () => {
       solver.value.codeNumberGenerated = false;
+      modal.value = null;
 
-      const diagnostics = validateSolverModel(solver.value);
+      const validated = validateSolverModel(solver.value);
+      // The modal analysis reads no forces: a force on something gone is no error of its
+      const diagnostics =
+        useViewerStore().analysis === 'modal'
+          ? { ...validated, errors: validated.errors.filter((issue) => !FORCE_ONLY_ERRORS.has(issue.code)) }
+          : validated;
       solveDiagnostics.value = diagnostics;
 
       if (diagnostics.errors.length > 0 || diagnostics.incomplete.length > 0) {
         solver.value.loadCases[0].solved = false;
+        return;
+      }
+
+      if (diagnostics.errors.length < validated.errors.length) {
+        // The static solve would fail on those forces; the modal one does not need it
+        solver.value.loadCases[0].solved = false;
+        solveModal();
         return;
       }
 
@@ -222,35 +291,19 @@ export const useProjectStore = defineStore(
       let maxShearForce = 1e-32;
 
       for (const beam of solver.value.domain.elements.values()) {
-        let def = (beam as Beam2D).computeGlobalDefl(solver.value.loadCases[0], 10);
+        const def = (beam as Beam2D).computeGlobalDefl(solver.value.loadCases[0], 10);
 
         const n = (beam as Beam2D).computeNormalForce(solver.value.loadCases[0], 10).N as number[];
         const v = (beam as Beam2D).computeShearForce(solver.value.loadCases[0], 10).V as number[];
         const m = (beam as Beam2D).computeBendingMoment(solver.value.loadCases[0], 10).M as number[];
 
-        if (model.value === 'LinearStaticSolver') {
-          maxDefo = Math.max(
-            maxDefo,
-            Math.abs(max(def.u)),
-            Math.abs(min(def.u)),
-            Math.abs(max(def.w)),
-            Math.abs(min(def.w))
-          );
-        } else if (model.value === 'EigenValueDynamicSolver') {
-          def = (beam as Beam2D).computeGlobalEigenMode(
-            solver.value.loadCases[0],
-            useProjectStore().nthEigenVector - 1,
-            10
-          );
-
-          maxDefo = Math.max(
-            maxDefo,
-            Math.abs(max(def.u)),
-            Math.abs(min(def.u)),
-            Math.abs(max(def.w)),
-            Math.abs(min(def.w))
-          );
-        }
+        maxDefo = Math.max(
+          maxDefo,
+          Math.abs(max(def.u)),
+          Math.abs(min(def.u)),
+          Math.abs(max(def.w)),
+          Math.abs(min(def.w))
+        );
 
         maxNormalForce = Math.max(maxNormalForce, Math.abs(max(n)), Math.abs(min(n)));
 
@@ -278,6 +331,56 @@ export const useProjectStore = defineStore(
       useProjectStore().normalForceScale = scaleFor(maxNormalForce, largestForce);
       useProjectStore().bendingMomentScale = scaleFor(maxBendingMoment, largestForce);
       useProjectStore().shearForceScale = scaleFor(maxShearForce, largestForce);
+
+      solveModal();
+    };
+
+    /**
+     * The natural modes of the model the static solve just accepted, when the viewer shows them.
+     * Its masses are loads like any other, so a copy through the share-link format carries them.
+     */
+    const solveModal = () => {
+      if (useViewerStore().analysis !== 'modal') return;
+      // The static results stay behind the modal analysis: no tooltip, readout or table shows
+      // displacements and forces of loads it does not apply
+      solver.value.loadCases[0].solved = false;
+
+      const copy = new ModalSolver();
+      deserializeModel(serializeModel(solver.value, []), copy, []);
+      // A mass on a node or member that is gone (left by a version that did not move it along) is
+      // left out, as the drawing leaves it out, rather than failing the whole analysis
+      const lc = copy.loadCases[0];
+      lc.nodalMassList = lc.nodalMassList.filter((m) => copy.domain.nodes.has(m.target));
+      lc.elementMassList = lc.elementMassList.filter((m) => copy.domain.elements.has(m.target));
+      try {
+        copy.solve();
+      } catch (e) {
+        // A part without mass that moves freely is a mechanism, as the static solve would call it;
+        // anything else is the solver failing, and is reported as that
+        // (fem throws RangeError for a missing entity too, so the message tells them apart)
+        const mechanism = /mechanism|positive definite/i.test(e instanceof Error ? e.message : String(e));
+        solveDiagnostics.value = {
+          ...solveDiagnostics.value,
+          errors: [
+            ...solveDiagnostics.value.errors,
+            mechanism
+              ? solveIssue(
+                  'error',
+                  'SINGULAR_STIFFNESS_MATRIX',
+                  () => i18n.global.t('solveDiagnostics.issues.singularMatrix'),
+                  {
+                    summary: () => i18n.global.t('solveDiagnostics.issues.singularMatrixShort'),
+                  }
+                )
+              : solveIssue('error', 'SOLVER_RUNTIME_EXCEPTION', () =>
+                  i18n.global.t('solveDiagnostics.issues.solverFailed')
+                ),
+          ],
+        };
+        return;
+      }
+      modal.value = copy;
+      if (modeIndex.value >= copy.modes.length) modeIndex.value = 0;
     };
 
     const solve = throttle(_solve, 50);
@@ -293,17 +396,14 @@ export const useProjectStore = defineStore(
         selection2.elements.push(element.label);
       }
 
-      for (let i = 0; i < solver.value.loadCases[0].nodalLoadList.length; i++) {
-        selection2.nodalLoads.push(i);
-      }
-
-      for (let i = 0; i < solver.value.loadCases[0].elementLoadList.length; i++) {
-        selection2.elementLoads.push(i);
-      }
-
-      for (let i = 0; i < solver.value.loadCases[0].prescribedBC.length; i++) {
-        selection2.prescribedBC.push(i);
-      }
+      // Every load and mass, whichever analysis is on show: a copy of everything carries them all
+      const lc = solver.value.loadCases[0];
+      const indices = (list: unknown[]) => list.map((_, i) => i);
+      selection2.nodalLoads = indices(lc.nodalLoadList);
+      selection2.elementLoads = indices(lc.elementLoadList);
+      selection2.prescribedBC = indices(lc.prescribedBC);
+      selection2.nodalMasses = indices(lc.nodalMassList);
+      selection2.elementMasses = indices(lc.elementMassList);
 
       for (const dim of dimensions.value) {
         selection2.dimensions.push(ensureDimensionId(dim));
@@ -322,6 +422,8 @@ export const useProjectStore = defineStore(
         const nodalLoads = picked(loadCase.nodalLoadList, selection2.nodalLoads);
         const elementLoads = picked(loadCase.elementLoadList, selection2.elementLoads);
         const prescribedBC = picked(loadCase.prescribedBC, selection2.prescribedBC);
+        const nodalMasses = picked(loadCase.nodalMassList, selection2.nodalMasses);
+        const elementMasses = picked(loadCase.elementMassList, selection2.elementMasses);
 
         let toDelete = [];
         for (const element of selection2.elements) {
@@ -355,6 +457,8 @@ export const useProjectStore = defineStore(
         remove(loadCase.nodalLoadList, nodalLoads);
         remove(loadCase.elementLoadList, elementLoads);
         remove(loadCase.prescribedBC, prescribedBC);
+        remove(loadCase.nodalMassList, nodalMasses);
+        remove(loadCase.elementMassList, elementMasses);
 
         if (selection2.dimensions.length > 0) {
           const toDelete = new Set(selection2.dimensions);
@@ -370,7 +474,6 @@ export const useProjectStore = defineStore(
 
     return {
       solve,
-      model,
       selection,
       selection2,
       clearSelection,
@@ -382,7 +485,10 @@ export const useProjectStore = defineStore(
       hover,
       _solver,
       solver,
-      nthEigenVector,
+      modal,
+      modeIndex,
+      mode,
+      modeShape,
       defoScale,
       normalForceScale,
       bendingMomentScale,

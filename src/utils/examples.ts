@@ -5,7 +5,7 @@
  * documentation site, so the two can never drift apart. Titles and blurbs stay English
  * here, matching how the material and cross section libraries name their presets.
  */
-import { DofID, LinearStaticSolver } from '@edubeam/fem';
+import { DofID, LinearStaticSolver, ModalSolver, type Solver } from '@edubeam/fem';
 
 /** Overlays that make each example's point on first sight. */
 export interface ExampleViewerFlags {
@@ -21,8 +21,10 @@ export interface ExampleDefinition {
   /** Also names its title and blurb, under `examples.items.<id>` in the locales. */
   id: string;
   viewer: ExampleViewerFlags;
+  /** The analysis it opens in: the static one unless it is a vibration example, with masses */
+  analysis?: 'static' | 'modal';
   /** Populates an empty solver that already carries the shared material and section. */
-  build: (solver: LinearStaticSolver) => void;
+  build: (solver: Solver) => void;
 }
 
 /** Cross section stiff in shear, so the examples show pure bending behaviour. */
@@ -45,6 +47,10 @@ const EXAMPLE_MATERIAL = {
 
 export const EXAMPLE_MATERIAL_LABEL = 1;
 export const EXAMPLE_CROSS_SECTION_LABEL = 1;
+
+/** A floor of the shear frame: a hundred times stiffer in bending than the columns */
+const FLOOR_CROSS_SECTION_LABEL = 2;
+const FLOOR_CROSS_SECTION = { ...EXAMPLE_CROSS_SECTION, iy: 100 * EXAMPLE_CROSS_SECTION.iy };
 
 const DEFAULT_OVERLAYS: ExampleViewerFlags = {
   showLoads: true,
@@ -172,12 +178,71 @@ export const examples: ExampleDefinition[] = [
       solver.loadCases[0].createBeamTemperatureLoad('E1', [20, -10, 0]);
     },
   },
+  /* ── The modal analysis: masses and the modes they swing in ───────────────────────────────── */
+  {
+    // One mass on a light cantilever, a single degree of freedom: omega^2 = 3EI / mL^3 by hand
+    id: 'massOnCantilever',
+    analysis: 'modal',
+    viewer: { ...DEFAULT_OVERLAYS, showReactions: false, showMoments: false },
+    build: (solver) => {
+      const domain = solver.domain;
+      domain.createNode('A', [0, 0, 0], [DofID.Dx, DofID.Dz, DofID.Ry]);
+      domain.createNode('B', [3, 0, 0], []);
+      domain.createBeam2D('E1', ['A', 'B'], EXAMPLE_MATERIAL_LABEL, EXAMPLE_CROSS_SECTION_LABEL);
+      solver.loadCases[0].createNodalMass('B', 500);
+    },
+  },
+  {
+    // A shear frame: floors far stiffer than the columns, so each storey sways as a whole
+    id: 'shearFrame',
+    analysis: 'modal',
+    viewer: { ...DEFAULT_OVERLAYS, showReactions: false, showMoments: false },
+    build: (solver) => {
+      const domain = solver.domain;
+      domain.createCrossSection(FLOOR_CROSS_SECTION_LABEL, FLOOR_CROSS_SECTION);
+      const nodes: [string, number[], DofID[]][] = [
+        ['A', [0, 0, 0], [DofID.Dx, DofID.Dz, DofID.Ry]],
+        ['B', [5, 0, 0], [DofID.Dx, DofID.Dz, DofID.Ry]],
+        ['C', [0, 0, -3], []],
+        ['D', [5, 0, -3], []],
+        ['E', [0, 0, -6], []],
+        ['F', [5, 0, -6], []],
+      ];
+      nodes.forEach(([label, coords, dofs]) => domain.createNode(label, coords, dofs));
+      domain.createBeam2D('E1', ['A', 'C'], EXAMPLE_MATERIAL_LABEL, EXAMPLE_CROSS_SECTION_LABEL);
+      domain.createBeam2D('E2', ['B', 'D'], EXAMPLE_MATERIAL_LABEL, EXAMPLE_CROSS_SECTION_LABEL);
+      domain.createBeam2D('E3', ['C', 'E'], EXAMPLE_MATERIAL_LABEL, EXAMPLE_CROSS_SECTION_LABEL);
+      domain.createBeam2D('E4', ['D', 'F'], EXAMPLE_MATERIAL_LABEL, EXAMPLE_CROSS_SECTION_LABEL);
+      domain.createBeam2D('E5', ['C', 'D'], EXAMPLE_MATERIAL_LABEL, FLOOR_CROSS_SECTION_LABEL);
+      domain.createBeam2D('E6', ['E', 'F'], EXAMPLE_MATERIAL_LABEL, FLOOR_CROSS_SECTION_LABEL);
+      // Each floor's mass, half at either end of it
+      ['C', 'D', 'E', 'F'].forEach((label) => solver.loadCases[0].createNodalMass(label, 2000));
+    },
+  },
+  {
+    // A beam's own mass, in three members so its lowest modes come out close to (n pi / L)^2 sqrt(EI / mu)
+    id: 'beamOwnMass',
+    analysis: 'modal',
+    viewer: { ...DEFAULT_OVERLAYS, showReactions: false, showMoments: false },
+    build: (solver) => {
+      const domain = solver.domain;
+      const n = 3;
+      for (let i = 0; i <= n; i++) {
+        const bcs = i === 0 ? [DofID.Dx, DofID.Dz] : i === n ? [DofID.Dz] : [];
+        domain.createNode(String(i + 1), [2 * i, 0, 0], bcs);
+      }
+      for (let i = 1; i <= n; i++) {
+        domain.createBeam2D(`E${i}`, [String(i), String(i + 1)], EXAMPLE_MATERIAL_LABEL, EXAMPLE_CROSS_SECTION_LABEL);
+        solver.loadCases[0].createBeamMass(`E${i}`, 50);
+      }
+    },
+  },
 ];
 
 export const getExample = (id: string) => examples.find((example) => example.id === id) ?? null;
 
 /** Adds the material and cross section every example refers to. */
-export const createExampleLibrary = (solver: LinearStaticSolver) => {
+export const createExampleLibrary = (solver: Solver) => {
   solver.domain.createCrossSection(EXAMPLE_CROSS_SECTION_LABEL, EXAMPLE_CROSS_SECTION);
   solver.domain.createMaterial(EXAMPLE_MATERIAL_LABEL, EXAMPLE_MATERIAL);
 };
@@ -190,5 +255,15 @@ export const buildExampleSolver = (example: ExampleDefinition) => {
   example.build(solver);
   solver.solve();
 
+  return solver;
+};
+
+/** The modal analysis of a vibration example, solved, for its preview; null for a static one */
+export const buildExampleModal = (example: ExampleDefinition): ModalSolver | null => {
+  if (example.analysis !== 'modal') return null;
+  const solver = new ModalSolver();
+  createExampleLibrary(solver);
+  example.build(solver);
+  solver.solve();
   return solver;
 };

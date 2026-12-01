@@ -79,7 +79,8 @@
     "hingeEnd": "끝단 힌지",
     "hinge": "힌지",
     "from": "시작",
-    "to": "끝"
+    "to": "끝",
+    "splitInHalf": "반으로 나누기"
   },
   "loads": {
     "addNodalLoad": "절점하중 추가",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "전체 좌표축",
     "nodeAxes": "절점 좌표축",
-    "alongSupportAxes": "지점 자체의 좌표축 방향입니다."
+    "alongSupportAxes": "지점 자체의 좌표축 방향입니다.",
+    "nodalMass": "절점 질량",
+    "elementMass": "요소 질량",
+    "addNodalMass": "절점 질량 추가",
+    "addElementMass": "요소 질량 추가",
+    "mass": "질량"
   },
   "tabs": {
     "nodes": "절점",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "이 단면은 골조 평면에 대해 대칭이 아닙니다. 2D 해석은 부재가 전체 길이에 걸쳐 횡방향 처짐(화면 밖 방향)과 비틀림에 대해 구속된 경우에만 정확합니다. 예를 들어 슬래브나 촘촘한 가새가 이런 구속을 제공합니다. 절점의 지점만으로는 충분하지 않습니다. 구속되지 않은 부재는 하중이 전단중심을 벗어나 작용하므로 비틀리기도 하며, 이 비틀림은 처짐에 포함되지 않습니다.",
       "outOfPlaneRestrained": "전체 길이에 걸쳐 횡방향 변위와 비틀림 구속: {inertia}",
       "outOfPlaneFree": "횡방향 처짐 자유 (비틀림은 여전히 미포함): {inertia}"
+    },
+    "mass": {
+      "edit": "질량 편집"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "치수선",
     "nodal-load": "절점하중",
     "element-load": "요소하중",
-    "prescribedbc-load": "강제변위"
+    "prescribedbc-load": "강제변위",
+    "nodal-mass": "절점 질량",
+    "element-mass": "요소 질량"
   },
   "validators": {
     "enterValue": "값을 입력하세요",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "온도하중",
         "blurb": "균일 및 불균일 온도하중을 받는 경간 8 m 단순보입니다."
+      },
+      "massOnCantilever": {
+        "title": "캔틸레버 위의 질량",
+        "blurb": "가벼운 3 m 캔틸레버 끝의 500 kg 질량: 손으로 확인할 수 있는 횡방향 모드 하나, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "2층 전단 골조",
+        "blurb": "유연한 기둥 위의 4 t 강성 바닥: 1차 모드에서는 층이 함께, 2차 모드에서는 서로 반대로 흔들립니다."
+      },
+      "beamOwnMass": {
+        "title": "자중 질량을 가진 보",
+        "blurb": "50 kg/m인 6 m 단순보: 모드는 반파장 사인파, (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam을 한국어로 사용할 수 있습니다.",
     "switch": "한국어로 전환",
     "dismiss": "괜찮습니다"
+  },
+  "analysis": {
+    "title": "해석",
+    "static": "선형 정적",
+    "modal": "고유치",
+    "mode": "모드",
+    "modeOf": "모드 {n} / {count}",
+    "previousMode": "이전 모드",
+    "nextMode": "다음 모드",
+    "play": "재생",
+    "pause": "일시정지",
+    "noMass": "절점이나 요소를 따라 질량을 배치하면 구조물이 어떻게 진동하는지 볼 수 있습니다.",
+    "modeShape": "모드 형상",
+    "masses": "질량",
+    "noModes": "질량이 움직일 수 없는 곳에만 있습니다. 구조물이 진동할 수 있는 곳에 질량을 배치하세요.",
+    "shapeNote": "절점에서의 모드 {n}, 최대 변위가 1이 되도록 정규화; 회전도 같은 비율로.",
+    "modes": "모드"
   }
 }

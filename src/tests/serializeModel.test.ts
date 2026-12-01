@@ -89,6 +89,24 @@ describe('serializeModel', () => {
     expect(parseSerializedModel(btoa(JSON.stringify({ pd: [['1', { foo: 1 }]] })))).toBeNull();
   });
 
+  it('round-trips the masses of a dynamic analysis, and leaves them out of a model without any', () => {
+    const src = buildSolver();
+    expect(parseSerializedModel(serializeModel(src, []) as string)).not.toHaveProperty('nm');
+
+    src.loadCases[0].createNodalMass('2', 500);
+    src.loadCases[0].createBeamMass('B1', 22.4);
+    const encoded = serializeModel(src, []) as string;
+    expect(parseSerializedModel(encoded)).toMatchObject({ nm: [['2', 500]], em: [['B1', 22.4]] });
+
+    const dst = new LinearStaticSolver();
+    expect(deserializeModel(encoded, dst, [])).toBe(true);
+    expect(dst.loadCases[0].nodalMassList.map((m) => [m.target, m.mass])).toEqual([['2', 500]]);
+    expect(dst.loadCases[0].elementMassList.map((m) => [m.target, m.mass])).toEqual([['B1', 22.4]]);
+
+    expect(parseSerializedModel(btoa(JSON.stringify({ nm: [['1', 'heavy']] })))).toBeNull();
+    expect(parseSerializedModel(btoa(JSON.stringify({ em: [['1']] })))).toBeNull();
+  });
+
   it('round-trips a polygonal section shape', () => {
     const src = buildSolver();
     const shape = createPresetShape('box', { b: 0.1, h: 0.2, t: 0.005 });

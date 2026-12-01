@@ -79,7 +79,8 @@
     "hingeEnd": "Rótula no fim",
     "hinge": "Rótula",
     "from": "De",
-    "to": "Para"
+    "to": "Para",
+    "splitInHalf": "Dividir ao meio"
   },
   "loads": {
     "addNodalLoad": "Adicionar carga nodal",
@@ -102,7 +103,12 @@
     "temperatureDeltaTbtNoHTML": "ΔTb-ΔTt",
     "globalAxes": "Eixos globais",
     "nodeAxes": "Eixos do nó",
-    "alongSupportAxes": "Segundo os eixos próprios do apoio."
+    "alongSupportAxes": "Segundo os eixos próprios do apoio.",
+    "nodalMass": "Massa nodal",
+    "elementMass": "Massa do elemento",
+    "addNodalMass": "Adicionar massa nodal",
+    "addElementMass": "Adicionar massa do elemento",
+    "mass": "Massa"
   },
   "tabs": {
     "nodes": "Nós",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "A seção não é simétrica em relação ao plano do pórtico. Uma análise 2D só é exata se a barra estiver contida contra deslocamento lateral (para fora da tela) e torção em todo o comprimento, por exemplo por uma laje ou por contraventamentos pouco espaçados; apoios nos nós não bastam. Uma barra livre também sofre torção porque as cargas não atuam no seu centro de cisalhamento, e essa torção não está incluída nos deslocamentos.",
       "outOfPlaneRestrained": "Contida lateralmente e à torção em todo o comprimento: {inertia}",
       "outOfPlaneFree": "Livre para se deslocar lateralmente (torção ainda não incluída): {inertia}"
+    },
+    "mass": {
+      "edit": "Editar massa"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "Linha de cota",
     "nodal-load": "Carga nodal",
     "element-load": "Carga de elemento",
-    "prescribedbc-load": "Deslocamento prescrito"
+    "prescribedbc-load": "Deslocamento prescrito",
+    "nodal-mass": "Massa nodal",
+    "element-mass": "Massa do elemento"
   },
   "validators": {
     "enterValue": "Insira um valor",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "Carga térmica",
         "blurb": "Viga biapoiada de 8 m com carga térmica uniforme e não uniforme."
+      },
+      "massOnCantilever": {
+        "title": "Massa numa consola",
+        "blurb": "Uma massa de 500 kg numa consola leve de 3 m: um modo transversal para verificar à mão, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "Pórtico de dois pisos",
+        "blurb": "Lajes rígidas de 4 t sobre pilares flexíveis: no 1.º modo os pisos oscilam juntos, no 2.º em oposição."
+      },
+      "beamOwnMass": {
+        "title": "Viga com massa própria",
+        "blurb": "Viga simplesmente apoiada de 6 m com 50 kg/m: os seus modos são meias ondas senoidais, (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "O EduBeam está disponível em português.",
     "switch": "Mudar para português",
     "dismiss": "Não, obrigado"
+  },
+  "analysis": {
+    "title": "Análise",
+    "static": "Estática linear",
+    "modal": "Modal",
+    "mode": "Modo",
+    "modeOf": "Modo {n} de {count}",
+    "previousMode": "Modo anterior",
+    "nextMode": "Próximo modo",
+    "play": "Reproduzir",
+    "pause": "Pausar",
+    "noMass": "Coloque uma massa num nó ou ao longo de um elemento para ver como a estrutura vibra.",
+    "modeShape": "Forma modal",
+    "masses": "Massas",
+    "noModes": "As massas estão onde nada se pode mover: coloque uma onde a estrutura possa vibrar.",
+    "shapeNote": "Modo {n} nos nós, escalado para que o maior deslocamento seja 1; as rotações na mesma proporção.",
+    "modes": "Modos"
   }
 }

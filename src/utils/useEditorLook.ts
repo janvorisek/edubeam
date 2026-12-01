@@ -15,6 +15,8 @@ const unitsOf = (appStore: ReturnType<typeof useAppStore>): Units => ({
   rotation: { symbol: 'mrad', scale: 1e3 },
   // Temperature loads are differences: a kelvin is a degree Celsius
   temperature: { symbol: appStore.units.Temperature, scale: 1 },
+  mass: { symbol: appStore.units.Mass, scale: appStore.convertMass(1) },
+  massPerLength: { symbol: appStore.units.MassDistance, scale: appStore.convertMassDistance(1) },
 });
 
 /** The settings every plot drawing follows, as they are now */
@@ -54,14 +56,14 @@ export const useEditorLayers = (): ComputedRef<ReadonlySet<PlotLayer>> => {
   return computed(() =>
     editorLayers({
       supports: viewerStore.showSupports,
-      loads: viewerStore.showLoads,
-      reactions: viewerStore.showReactions,
+      loads: viewerStore.drawLoads || viewerStore.drawMasses,
+      reactions: viewerStore.drawReactions,
       nodeLabels: viewerStore.showNodeLabels,
       memberLabels: viewerStore.showElementLabels,
-      normalForce: viewerStore.showNormalForce,
-      shearForce: viewerStore.showShearForce,
-      bendingMoment: viewerStore.showBendingMoment,
-      deformedShape: viewerStore.showDeformedShape,
+      normalForce: viewerStore.drawNormalForce,
+      shearForce: viewerStore.drawShearForce,
+      bendingMoment: viewerStore.drawBendingMoment,
+      deformedShape: viewerStore.drawDeformedShape,
     })
   );
 };

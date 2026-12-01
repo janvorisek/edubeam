@@ -174,7 +174,8 @@
     "hingeEnd": "Kloub na konci",
     "hinge": "Kloub",
     "from": "Od",
-    "to": "Do"
+    "to": "Do",
+    "splitInHalf": "Rozdělit na poloviny"
   },
   "loads": {
     "addElementLoad": "Přidat prvkové zatížení",
@@ -197,7 +198,12 @@
     "temperatureDeltaTsNoHTML": "ΔTs",
     "globalAxes": "Globální osy",
     "nodeAxes": "Osy uzlu",
-    "alongSupportAxes": "Ve směru vlastních os podpory."
+    "alongSupportAxes": "Ve směru vlastních os podpory.",
+    "nodalMass": "Uzlová hmota",
+    "elementMass": "Hmota na prvku",
+    "addNodalMass": "Přidat uzlovou hmotu",
+    "addElementMass": "Přidat hmotu na prvek",
+    "mass": "Hmotnost"
   },
   "material": {
     "alphaT": "α_T",
@@ -393,6 +399,9 @@
       "outOfPlaneNote": "Průřez není symetrický k rovině rámu. 2D výpočet je přesný jen tehdy, je-li prut po celé délce zajištěn proti vybočení do strany (z obrazovky) a proti zkroucení, například deskou nebo hustě rozmístěným ztužením; samotné podpory v uzlech nestačí. Volný prut se navíc kroutí, protože zatížení nepůsobí ve středu smyku, a toto zkroucení není v deformacích zahrnuto.",
       "outOfPlaneRestrained": "Zajištěn do strany a proti zkroucení po celé délce: {inertia}",
       "outOfPlaneFree": "Volně vychýlitelný do strany (zkroucení stále není zahrnuto): {inertia}"
+    },
+    "mass": {
+      "edit": "Upravit hmotu"
     }
   },
   "tooltip": {
@@ -547,7 +556,9 @@
     "dimension": "Kóta",
     "nodal-load": "Uzlové zatížení",
     "element-load": "Prvkové zatížení",
-    "prescribedbc-load": "Předepsané posunutí"
+    "prescribedbc-load": "Předepsané posunutí",
+    "nodal-mass": "Uzlová hmota",
+    "element-mass": "Hmota na prvku"
   },
   "validators": {
     "enterValue": "Zadejte hodnotu",
@@ -772,6 +783,18 @@
       "temperature": {
         "title": "Teplotní zatížení",
         "blurb": "Prostě uložený nosník délky 8 m s rovnoměrnou a nerovnoměrnou změnou teploty."
+      },
+      "massOnCantilever": {
+        "title": "Hmota na konzole",
+        "blurb": "Hmota 500 kg na lehké konzole délky 3 m: jeden vlastní tvar napříč, ověřitelný ručně, ω² = 3EI/mL³."
+      },
+      "shearFrame": {
+        "title": "Dvoupodlažní rám",
+        "blurb": "Tuhé stropy po 4 t na poddajných sloupech: 1. tvar kmitají patra spolu, 2. tvar proti sobě."
+      },
+      "beamOwnMass": {
+        "title": "Nosník s vlastní hmotou",
+        "blurb": "Prostý nosník 6 m s hmotou 50 kg/m: vlastní tvary jsou půlvlny sinusovky, (nπ/L)²√(EI/μ)."
       }
     }
   },
@@ -836,5 +859,22 @@
     "message": "EduBeam je k dispozici v češtině.",
     "switch": "Přepnout do češtiny",
     "dismiss": "Ne, děkuji"
+  },
+  "analysis": {
+    "title": "Analýza",
+    "static": "Lineární statika",
+    "modal": "Modální analýza",
+    "mode": "Vlastní tvar",
+    "modeOf": "Vlastní tvar {n} z {count}",
+    "previousMode": "Předchozí vlastní tvar",
+    "nextMode": "Další vlastní tvar",
+    "play": "Přehrát",
+    "pause": "Pozastavit",
+    "noMass": "Umístěte hmotu do uzlu nebo na prvek a uvidíte, jak konstrukce kmitá.",
+    "modeShape": "Vlastní tvar",
+    "masses": "Hmoty",
+    "noModes": "Hmoty jsou jen tam, kde se nic nepohne: umístěte hmotu tam, kde konstrukce může kmitat.",
+    "shapeNote": "Tvar {n} v uzlech, škálovaný tak, aby největší posun byl 1; pootočení stejným poměrem.",
+    "modes": "Vlastní tvary"
   }
 }

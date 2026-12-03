@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { Matrix, multiply } from 'mathjs';
 import { Node, DofID, LoadCase, type LinearStaticSolver } from '@edubeam/fem';
+import { clampDirection, type Direction } from '@/utils/clampSymbol';
 import { hasSolvedReactions } from '@/utils/exportResults';
 import { computed } from 'vue';
 
@@ -96,6 +97,18 @@ const nodeCoords = computed(() => {
   return `${props.node.coords[0] - 0.5 / props.scale},${props.node.coords[2]} ${props.node.coords[0] + 0.5 / props.scale},${props.node.coords[2]}`;
 });
 
+/** Which way each member leaves the node; one left naming a missing node has no direction */
+const clampedMembers = (): Direction[] =>
+  [...props.node.domain.elements.values()].flatMap((el) => {
+    const i = el.nodes.indexOf(props.node.label);
+    const other = i === -1 ? undefined : props.node.domain.nodes.get(el.nodes[i === 0 ? 1 : 0]);
+    if (!other) return [];
+    const x = other.coords[0] - props.node.coords[0];
+    const z = other.coords[2] - props.node.coords[2];
+    const l = Math.hypot(x, z);
+    return l > 0 ? [{ x: x / l, z: z / l }] : [];
+  });
+
 const orientedNodeCoords = computed(() => {
   const isOrientedSupport =
     (isSupported(props.node, DofID.Dx) || isSupported(props.node, DofID.Dz)) && !isSupported(props.node, DofID.Ry);
@@ -124,6 +137,15 @@ const orientedNodeCoords = computed(() => {
     }
 
     return `${props.node.coords[0]},${props.node.coords[2]} ${props.node.coords[0] + 1e-6},${props.node.coords[2]}`;
+  }
+
+  if (isCantilever.value) {
+    const angle = props.node.hasLcs() ? (getSupportAngle(props.node) * Math.PI) / 180 : 0;
+    const members = clampedMembers();
+    if (angle !== 0 || members.length > 0) {
+      const { x, z } = clampDirection(angle, members);
+      return `${props.node.coords[0]},${props.node.coords[2]} ${props.node.coords[0] + x},${props.node.coords[2] + z}`;
+    }
   }
 
   // find first element which has this node and can be drawn: one left naming a missing node has no direction

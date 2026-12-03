@@ -30,6 +30,7 @@ import {
   resolveScene,
   project,
   sceneSvg,
+  supportKind,
   supportPlacement,
   RESULT_LAYERS,
   type Anchor,
@@ -49,6 +50,7 @@ import {
   type Units,
 } from '@edubeam/plot';
 import type { DiagramStyle } from '@/utils/diagramStyle';
+import { clampDirection } from '@/utils/clampSymbol';
 import { formatResultAsText } from '@/utils/numberDisplay';
 
 /**
@@ -337,7 +339,7 @@ const turnedClamp = (model: PlotModel, node: PlotNode): boolean => {
  * are near, and a clamp's symbol stands across its member: a force along x or z came out along the
  * member, or both on one line. Such a clamp's reactions are built as a pin's, whose symbol keeps to the axes.
  */
-export const buildEditorScene = (model: PlotModel, options: StructureSceneOptions): SceneItem[] => {
+const buildWithReactions = (model: PlotModel, options: StructureSceneOptions): SceneItem[] => {
   const { results } = model;
   if (!results || !options.layers.has('reactions')) return buildStructureScene(model, options);
 
@@ -359,6 +361,43 @@ export const buildEditorScene = (model: PlotModel, options: StructureSceneOption
       (item) => item.group === 'reactions'
     ),
   ];
+};
+
+/** The clamps plot turns by the mean of their members, each turned by `clampDirection` instead */
+const ownClamps = (model: PlotModel): PlotNode[] => {
+  const nodes = nodeMap(model);
+  return model.nodes.flatMap((node) => {
+    if (supportKind(node.fixity) !== 'fixed') return [];
+
+    const members = model.members.flatMap((member) => {
+      if (member.start !== node.id && member.end !== node.id) return [];
+      const { tx, tz } = memberFrame(model, member, nodes);
+      return [member.start === node.id ? { x: tx, z: tz } : { x: -tx, z: -tz }];
+    });
+    if (members.length === 1 && Math.abs(node.angle) <= 1e-9) return [];
+    const { x, z } = clampDirection(node.angle, members);
+    // A clamp with no members stands by its angle, its wall below it
+    return [{ ...node, angle: Math.atan2(x, -z) }];
+  });
+};
+
+/** What plot builds of the structure, with the clamps and their reactions the editor turns its own way */
+export const buildEditorScene = (model: PlotModel, options: StructureSceneOptions): SceneItem[] => {
+  const items = buildWithReactions(model, options);
+  if (!options.layers.has('supports')) return items;
+
+  const clamps = ownClamps(model);
+  if (clamps.length === 0) return items;
+
+  const symbols = buildStructureScene(
+    { nodes: clamps, members: [], loads: [] },
+    { ...options, layers: new Set<PlotLayer>(['supports']) }
+  ).filter((item) => item.group === 'supports');
+  const redrawn = new Set(symbols.map((item) => item.entity));
+  const first = items.findIndex((item) => item.group === 'supports');
+  const kept = (part: readonly SceneItem[]) =>
+    part.filter((item) => item.group !== 'supports' || !redrawn.has(item.entity));
+  return first === -1 ? items : [...items.slice(0, first), ...symbols, ...kept(items.slice(first))];
 };
 
 /**

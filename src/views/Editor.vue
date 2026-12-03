@@ -1,7 +1,11 @@
 <template>
   <!-- Relative, so the widgets' layer is the editor's own area and they stay inside the window -->
   <div class="d-flex flex-column fill-height" style="position: relative">
-    <div style="height: 100%; width: 100%; position: absolute; pointer-events: none">
+    <!-- They belong with the drawing too. Invisible rather than out of the layout, which they measure themselves by -->
+    <div
+      style="height: 100%; width: 100%; position: absolute; pointer-events: none"
+      :style="{ visibility: drawingShown ? 'visible' : 'hidden' }"
+    >
       <TransitionGroup name="fade">
         <Widget v-for="widget of layoutStore.widgets" :key="widget.title" :widget="widget" />
       </TransitionGroup>
@@ -28,9 +32,8 @@ const layoutStore = useLayoutStore();
 
 const drag = ref(false);
 
-const bottomBarShown = computed(
-  () => !appStore.inViewerMode && (appStore.openedTab?.props.id ?? 'viewer') === 'viewer'
-);
+const drawingShown = computed(() => (appStore.openedTab?.props.id ?? 'viewer') === 'viewer');
+const bottomBarShown = computed(() => !appStore.inViewerMode && drawingShown.value);
 
 const computedBottomBarHeight = computed(() => {
   if (!bottomBarShown.value) return 0;

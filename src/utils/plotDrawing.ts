@@ -30,6 +30,7 @@ import {
   resolveScene,
   project,
   sceneSvg,
+  supportPlacement,
   RESULT_LAYERS,
   type Anchor,
   type Fit,
@@ -325,6 +326,41 @@ export const editorFigure = (
   return { fit, scene: editorScene(model, look, shown, fit, diagramScale, fit) };
 };
 
+/** A clamp turned by its member rather than by its own axes, which its reactions are along */
+const turnedClamp = (model: PlotModel, node: PlotNode): boolean => {
+  const { kind, rotation } = supportPlacement(model, node);
+  return kind === 'fixed' && Math.abs(Math.sin(2 * ((rotation * Math.PI) / 180 - node.angle))) > 1e-6;
+};
+
+/**
+ * What plot builds of the structure. It draws a reaction along its support's symbol wherever the two
+ * are near, and a clamp's symbol stands across its member: a force along x or z came out along the
+ * member, or both on one line. Such a clamp's reactions are built as a pin's, whose symbol keeps to the axes.
+ */
+export const buildEditorScene = (model: PlotModel, options: StructureSceneOptions): SceneItem[] => {
+  const { results } = model;
+  if (!results || !options.layers.has('reactions')) return buildStructureScene(model, options);
+
+  const turned = new Set(model.nodes.filter((node) => turnedClamp(model, node)).map((node) => node.id));
+  if (turned.size === 0) return buildStructureScene(model, options);
+
+  const reactionsOf = (kept: (node: string) => boolean) => ({
+    ...results,
+    reactions: results.reactions.filter((r) => kept(r.node)),
+  });
+  const pinned: PlotModel = {
+    ...model,
+    nodes: model.nodes.map((n) => (turned.has(n.id) ? { ...n, fixity: { dx: true, dz: true, ry: false } } : n)),
+    results: reactionsOf((node) => turned.has(node)),
+  };
+  return [
+    ...buildStructureScene({ ...model, results: reactionsOf((node) => !turned.has(node)) }, options),
+    ...buildStructureScene(pinned, { ...options, layers: new Set<PlotLayer>(['reactions']) }).filter(
+      (item) => item.group === 'reactions'
+    ),
+  ];
+};
+
 /**
  * The share of its own room the structure keeps however much is drawn around it: below it, what
  * reaches past the box is let run over its edges, evenly, rather than shrink the structure to a dot.
@@ -365,7 +401,7 @@ export const editorFit = (
     width: 0,
     fill: 'tone',
   }));
-  const items = [...buildStructureScene(model, editorSceneOptions(look, layers, 1, diagramScale)), ...marks];
+  const items = [...buildEditorScene(model, editorSceneOptions(look, layers, 1, diagramScale)), ...marks];
   // The room the drawing may take: no wider than its height allows at the least aspect, nor taller
   const innerW = Math.max(1, box.width - 2 * box.padding);
   const innerH = Math.max(1, box.height - 2 * box.padding);
@@ -416,7 +452,7 @@ export const editorCentred = (
 ): EditorFit => {
   const t = { s: scale, tx: 0, ty: 0 };
   const placed = resolveScene(
-    buildStructureScene(model, editorSceneOptions(look, layers, scale, diagramScale)),
+    buildEditorScene(model, editorSceneOptions(look, layers, scale, diagramScale)),
     t,
     editorResolveOptions(look, layers)
   ).bounds;
@@ -491,7 +527,7 @@ export const editorScene = (
   diagramScale?: DiagramScales,
   viewport?: { readonly width: number; readonly height: number }
 ): EditorFigure['scene'] => {
-  const items = buildStructureScene(model, editorSceneOptions(look, shown, transform.s, diagramScale));
+  const items = buildEditorScene(model, editorSceneOptions(look, shown, transform.s, diagramScale));
   const resolved = resolveScene(items, transform, { ...editorResolveOptions(look, shown), viewport });
   const { s, tx, ty } = transform;
   return {

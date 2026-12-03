@@ -12,7 +12,6 @@
  */
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import {
-  buildStructureScene,
   PLOT_CSS,
   RESULT_LAYERS,
   resolveScene,
@@ -31,7 +30,13 @@ import { MouseMode } from '@/mouse';
 import PlotReadout from './PlotReadout.vue';
 import PlotShapes from './PlotShapes.vue';
 import type { PlotHit, PlotHits, PlotLabelHit } from './plotHit';
-import { editorResolveOptions, editorSceneOptions, editorTones, readEditorModel } from '@/utils/plotDrawing';
+import {
+  buildEditorScene,
+  editorResolveOptions,
+  editorSceneOptions,
+  editorTones,
+  readEditorModel,
+} from '@/utils/plotDrawing';
 import { themedColors, useThemeName } from '@/utils/theme';
 import { useEditorDiagramScales, useEditorLayers, useEditorLook } from '@/utils/useEditorLook';
 
@@ -188,7 +193,7 @@ const picture = computed((): Picture | null => {
   if (!m || !(s > 0) || m.nodes.length === 0) return null;
   const shown = layers.value;
   try {
-    const items = buildStructureScene(m, editorSceneOptions(look.value, shown, s, scales.value));
+    const items = buildEditorScene(m, editorSceneOptions(look.value, shown, s, scales.value));
     // No viewport: a label off screen now may be panned into view
     const resolved = resolveScene(items, { s, tx: 0, ty: 0 }, editorResolveOptions(look.value, shown));
     const nodes = m.nodes.map((n) => ({ id: n.id, x: n.x * s, y: n.z * s }));

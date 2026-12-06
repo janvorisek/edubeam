@@ -12,7 +12,8 @@ const unitsOf = (appStore: ReturnType<typeof useAppStore>): Units => ({
   distributed: { symbol: appStore.units.ForceDistance, scale: appStore.convertForceDistance(1) },
   length: { symbol: appStore.units.Length, scale: appStore.convertLength(1) },
   displacement: { symbol: appStore.units.Displacement, scale: appStore.convertDisplacement(1) },
-  rotation: { symbol: 'mrad', scale: 1e3 },
+  // in radians, as a prescribed rotation is typed and as the classic drawing writes it
+  rotation: { symbol: 'rad', scale: 1 },
   // Temperature loads are differences: a kelvin is a degree Celsius
   temperature: { symbol: appStore.units.Temperature, scale: 1 },
   mass: { symbol: appStore.units.Mass, scale: appStore.convertMass(1) },

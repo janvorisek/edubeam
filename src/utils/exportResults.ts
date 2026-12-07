@@ -62,6 +62,19 @@ const REACTION_DOFS: DofID[] = [DofID.Dx, DofID.Dz, DofID.Ry];
 export const isNumbered = (solver: LinearStaticSolver, node: Node, dof: DofID) =>
   solver.nodeCodeNumbers.get(node.label)?.[dof] !== undefined;
 
+/**
+ * Whether the last solve has a reaction for every support of the node. The solver numbers supported
+ * DOFs after the free ones and reads a reaction at `code - neq`, so a support added since the solve
+ * to a DOF it numbered free reads at a negative index and throws, as does one it did not number.
+ */
+export const hasSolvedReactions = (solver: LinearStaticSolver, node: Node): boolean => {
+  const codes = solver.nodeCodeNumbers.get(node.label);
+  return [...node.bcs].every((dof) => {
+    const code = codes?.[dof];
+    return code !== undefined && code >= solver.neq;
+  });
+};
+
 const readUnknown = (solver: LinearStaticSolver, node: Node, dof: DofID) => {
   if (!isNumbered(solver, node, dof)) return null;
 
@@ -69,7 +82,7 @@ const readUnknown = (solver: LinearStaticSolver, node: Node, dof: DofID) => {
 };
 
 const readReaction = (solver: LinearStaticSolver, node: Node, dof: DofID) => {
-  if (node.bcs.size === 0 || !isNumbered(solver, node, dof)) return null;
+  if (node.bcs.size === 0 || !isNumbered(solver, node, dof) || !hasSolvedReactions(solver, node)) return null;
 
   const reactions = node.getReactions(solver.loadCases[0], !node.hasLcs());
   const index = reactions.dofs.findIndex((d) => d === dof);

@@ -11,6 +11,7 @@ import SVGViewer from '@/components/SVGViewer.vue';
 import { useProjectStore } from '@/store/project';
 import { useViewerStore } from '@/store/viewer';
 import { vi } from 'vitest';
+import { defineComponent, h } from 'vue';
 
 /**
  * The drawing hands parts of its state to the overlays that draw on top of it, and a watch or a
@@ -191,5 +192,49 @@ describe('the drawing', () => {
       expect(warnings()).toEqual([]);
       expect(wrapper.find('.plot-paste').exists()).toBe(true);
     });
+  });
+});
+
+/**
+ * The tabs mount when first opened. A page opened on Report or Settings asked for its fit before
+ * the drawing existed, and the drawing shows only once fitted: it stayed blank on the Viewer tab.
+ */
+describe('the drawing, mounted after the page asked for its fit', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    useViewerStore().renderer = 'classic';
+  });
+
+  it('fits itself as it mounts', async () => {
+    const domain = useProjectStore().solver.domain;
+    domain.createNode(1, [0, 0, 0], [DofID.Dx, DofID.Dz]);
+    domain.createNode(2, [4, 0, 0], [DofID.Dz]);
+    domain.createMaterial(1, { e: 210000e6, g: 8.75e10, alpha: 12e-6, d: 4000 });
+    domain.createCrossSection(1, { a: 1, iy: 8.356e-5, iz: 1, dyz: 999991, h: 1, k: 1e32, j: 99999 });
+    domain.createBeam2D(1, [1, 2], 1, 1);
+
+    const fitContent = vi.fn(async () => true);
+    const PanZoom = defineComponent({
+      name: 'SVGPanZoom',
+      setup(_, { expose, slots }) {
+        expose({
+          scale: 1,
+          fitted: false,
+          fitContent,
+          centerContent: () => {},
+          updateMatrix: () => {},
+          zoom: () => {},
+        });
+        return () => h('div', slots.default?.());
+      },
+    });
+
+    mount(SVGViewer, {
+      props: { id: 'viewer' },
+      global: { plugins: [createVuetify(), i18n], stubs: { SvgPanZoom: PanZoom } },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(fitContent).toHaveBeenCalled();
   });
 });

@@ -345,6 +345,17 @@ export const exportJSON = () => {
   };
 };
 
+/**
+ * An element's end hinges as a project.json gives them. Missing or null means none; a pair is read
+ * as truthy flags (some files carry 0/1). Anything else rejects the file, as the solver's stability
+ * check would otherwise crash on it later.
+ */
+export const readHinges = (value: unknown, label: unknown): [boolean, boolean] => {
+  if (value === undefined || value === null) return [false, false];
+  if (Array.isArray(value) && value.length === 2) return [Boolean(value[0]), Boolean(value[1])];
+  throw new Error(`Element ${String(label)} has invalid hinges`);
+};
+
 export const importJSON = (json: any) => {
   const jObj = json;
 
@@ -384,7 +395,7 @@ export const importJSON = (json: any) => {
         element.nodes,
         element.mat,
         element.cs,
-        element.hinges
+        readHinges(element.hinges, element.label)
       );
     }
   }

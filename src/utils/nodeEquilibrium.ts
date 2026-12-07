@@ -12,7 +12,7 @@
 import { Beam2D, DofID, type LinearStaticSolver, type Node } from '@edubeam/fem';
 import type { Matrix } from 'mathjs';
 import { ref } from 'vue';
-import { isNumbered, resultScales, withoutRoundOff } from '@/utils/exportResults';
+import { hasSolvedReactions, isNumbered, resultScales, withoutRoundOff } from '@/utils/exportResults';
 import { nodeToGlobal } from '@/utils/nodalLcs';
 
 /** A direction or a force in the model's axes: x right, z down. */
@@ -159,7 +159,7 @@ const loadAction = (solver: LinearStaticSolver, node: Node): NodeAction | null =
 
 /** The reaction along the support's own axes: a turned roller pushes along its own z. */
 const reactionAction = (solver: LinearStaticSolver, node: Node): NodeAction | null => {
-  if (node.bcs.size === 0) return null;
+  if (node.bcs.size === 0 || !hasSolvedReactions(solver, node)) return null;
 
   const { dofs, values } = node.getReactions(solver.loadCases[0], false);
   const [lx, lz] = nodeAxes(node);

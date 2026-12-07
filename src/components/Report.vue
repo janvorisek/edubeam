@@ -172,10 +172,20 @@ const box = computed(() => {
   const each = Math.floor(width / perLine);
   const m = model.value;
   const lines = Math.ceil(n / perLine);
+  const plain = { width: each, maxHeight: Math.floor(height / Math.min(lines, 2)), perLine };
   // Not on show: no layouts run for a hidden tab, which stays mounted once opened, on every solve
-  if (!open.value || !m || m.nodes.length === 0) {
-    return { width: each, maxHeight: Math.floor(height / Math.min(lines, 2)), perLine };
+  if (!open.value || !m || m.nodes.length === 0) return plain;
+  // A model plot cannot lay out (a member of zero length) falls back to the plain size: a computed
+  // that throws once hands back `undefined` to its next reader in the same tick
+  try {
+    return measuredBox(m, each, height, lines, perLine);
+  } catch (error) {
+    console.warn('[report] cannot measure the model', error);
+    return plain;
   }
+});
+
+const measuredBox = (m: PlotModel, each: number, height: number, lines: number, perLine: number) => {
   // The most a page's figures keep for dimensions: the largest strips, one a line
   const strips = shown.value.map((f) => stripOf(m, f)).sort((a, b) => b - a);
   const heightFor = (perPage: number) =>
@@ -197,7 +207,7 @@ const box = computed(() => {
     }
   }
   return { width: each, maxHeight: alone, perLine };
-});
+};
 
 /** The guide lines, the same in every figure, which all share one frame */
 const guides = (fit: Fit): string =>

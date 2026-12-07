@@ -102,7 +102,7 @@ import {
   BeamElementUniformEdgeLoad,
   BeamTemperatureLoad,
 } from '@edubeam/fem';
-import { useMagicKeys } from '@vueuse/core';
+import { useMagicKeys, useResizeObserver } from '@vueuse/core';
 
 import { useI18n } from 'vue-i18n';
 const { t, locale } = useI18n();
@@ -348,16 +348,31 @@ const zoom = (e: KeyboardEvent) => {
  * the next frames rather than dropped.
  */
 let fitRetry = 0;
+/**
+ * A fit that ran out of tries with the canvas hidden - the page opened on the Report or Settings
+ * tab, so the viewer had no size - is taken up again once it has one. Otherwise the drawing, shown
+ * only once fitted, stayed blank until the user fitted it by hand.
+ */
+let fitPending = false;
 const resetAndFit = () => {
   cancelAnimationFrame(fitRetry);
+  fitPending = true;
   const attempt = async (left: number) => {
     const ready = !plotMode.value || (plotRendererReady.value && plotDrawsCurrentModel());
     const done = ready && panZoom.value ? await fitSettled() : false;
+    if (done) fitPending = false;
+    // Given up: still owed only if the canvas had no size; a model with nothing to fit is not retried
+    else if (left <= 0) fitPending = !svg.value?.clientWidth;
     if (done || left <= 0) return;
     fitRetry = requestAnimationFrame(() => attempt(left - 1));
   };
   attempt(60);
 };
+
+useResizeObserver(panZoom, (entries) => {
+  const { width, height } = entries[0]?.contentRect ?? { width: 0, height: 0 };
+  if (fitPending && width > 0 && height > 0) resetAndFit();
+});
 
 /**
  * Whether the plot drawing shows the model as it is now: it is drawn once the model is solved, a
@@ -420,11 +435,9 @@ onUnmounted(() => {
   eventBus.off(EventType.REQUEST_VIEWER_SVG, provideSvgForExport);
 });
 
-onMounted(() => {
-  window.setTimeout(() => {
-    //fitContent();
-  }, 100);
-});
+// The tab is mounted when first opened: a page opened on Report or Settings asked for its fit before
+// the viewer existed, and the drawing stays hidden until fitted
+onMounted(resetAndFit);
 
 const setUnsolved = () => {
   useProjectStore().solver.loadCases[0].solved = false;

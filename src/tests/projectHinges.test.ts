@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import type { Beam2D } from '@edubeam/fem';
 import { useProjectStore } from '@/store/project';
 import { importJSON, readHinges, resetModel } from '@/utils';
 import { validateSolverModel } from '@/utils/validateSolverModel';
@@ -19,7 +20,7 @@ const projectFile = (hinges?: unknown) => ({
   },
 });
 
-const hingesOfFirst = () => [...useProjectStore().solver.domain.elements.values()][0].hinges;
+const hingesOfFirst = () => ([...useProjectStore().solver.domain.elements.values()][0] as Beam2D).hinges;
 
 describe('hinges in a project file', () => {
   beforeEach(() => {
